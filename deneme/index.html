@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.6.1">
+<meta name="unides-surum" content="2.6.2">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran · ANA ADRES (19.11.2026 geçiş) · eski v13 ekranı: eski_v13_index.html · Yazar: AHMET KÜÇÜKYAĞCI -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -767,6 +767,7 @@ function e1Kart(x,ix){
     '<div style="flex:1;min-width:0"><b>'+esc(x.il||'İl okunamadı')+'</b> · <span class="kucuk">'+esc(x.dosya)+'</span><br><span class="kucuk">'+esc(etiket)+'</span>'+
     (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti · Formdaki talep <b class="para">'+tl(x.toplam)+'</b>'+(x.tip==='degisik'?' · Sistemdeki <span class="para">'+tl(x.eskiToplam)+'</span> · '+x.degisen.length+' projede değişiklik':'')+'</div>':'')+'</div></label>';
   if(x.hatalar.length) h+='<div style="color:#9A1F1F;margin-top:6px">'+x.hatalar.map(m=>'⛔ '+esc(m)).join('<br>')+'</div>';
+  if(x.bilgi) h+='<div class="kucuk" style="color:#1F4E79;margin-top:6px">ℹ '+esc(x.bilgi)+'</div>';
   if(x.uyarilar.length) h+='<div style="color:#8A5A00;margin-top:6px">'+x.uyarilar.map(m=>'⚠ '+esc(m)).join('<br>')+'</div>';
   if(x.tip==='degisik'||x.tip==='yeni'){
     const l=x.tip==='degisik'?x.degisen:x.satirlar.filter(s=>s.p);
@@ -822,20 +823,32 @@ function e1Coz(ad,veri){
   const bs=R.findIndex(r=>e1Ust(r[0])==='S.N.');
   if(bs<0){ x.hatalar.push('Proje tablosunun başlığı (S.N.) bulunamadı.'); return x; }
   const B=R[bs].map(e1Ust), sut=t=>B.findIndex(v=>v===t), basla=t=>B.findIndex(v=>v.indexOf(t)===0);
-  const kc=['03.02','03.03','03.05','06.01','DİĞER'].map(sut), adc=basla('PROJE ADI'), acc=basla('AÇIKLAMA');
+  const kc=['03.02','03.03','03.05','06.01','DİĞER'].map(sut), adc=basla('PROJE ADI'), acc=basla('AÇIKLAMA'), unc=basla('ÜNİVERSİTE'), toc=basla('ÖĞRENCİ TOPLULUĞU');
   if(kc.some(c=>c<0)||adc<0){ x.hatalar.push('Ekonomik kod sütunları (03.02 … DİĞER) beklenen yerde değil.'); return x; }
   const digerKod=String((R[bs+1]||[])[kc[4]]||'').trim();
   // satırlar
   const proj=S.veri.projeler.filter(p=>p.il===sil.il); x.sistemProje=proj.length;
+  /* Eşleştirme (23.11.2026, Ahmet: formda sıra kayabiliyor): 1) üniversite + topluluk + proje adı, 2) proje adı, 3) üniversite + topluluk,
+     4) yalnız S.N. (ad tutmazsa uyarı). Aynı sistem projesi iki satıra verilmez. */
+  const kul=new Set(), tek=l=>l.length===1?l[0]:null, bos=q=>!kul.has(q.r);
+  const esle=(sn,ad,uni,top)=>{ const A=e1Ad(ad), U=e1Ad(uni), T=e1Ad(top), l=proj.filter(bos);
+    let p=A&&U&&T?tek(l.filter(q=>e1Ad(q.ad)===A&&e1Ad(q.uni)===U&&e1Ad(q.topluluk)===T)):null; if(p) return [p,'tam'];
+    p=A?tek(l.filter(q=>e1Ad(q.ad)===A)):null; if(p) return [p,'ad'];
+    p=U&&T?tek(l.filter(q=>e1Ad(q.uni)===U&&e1Ad(q.topluluk)===T)):null; if(p) return [p,'topluluk'];
+    p=l.find(q=>Number(q.sn)===Number(sn)); return p?[p,'sn']:[null,'']; };
+  const kayan=[];
   for(let i=bs+1;i<R.length;i++){
     const r=R[i], s=r[0]; if(s===''||isNaN(Number(s))) continue;
     const k=kc.map(c=>e1Sayi(r[c]));
     if(k.some(v=>Number.isNaN(v))){ x.hatalar.push('S.N. '+s+': tutar sayı değil ('+kc.map(c=>r[c]).filter(v=>v!=='').join(' / ')+')'); continue; }
     if(k.some(v=>v!==''&&v<0)){ x.hatalar.push('S.N. '+s+': eksi tutar'); continue; }
-    const p=proj.find(q=>Number(q.sn)===Number(s));
-    const satir={sn:Number(s),ad:String(r[adc]||'').trim(),k,aciklama:acc>=0?String(r[acc]||'').trim():'',p};
-    if(!p){ x.hatalar.push('S.N. '+s+' ('+satir.ad+') sistemde bu ilde yok.'); continue; }
-    if(e1Ad(satir.ad)&&e1Ad(satir.ad)!==e1Ad(p.ad)) x.uyarilar.push('S.N. '+s+': proje adı farklı — formda "'+satir.ad+'", sistemde "'+p.ad+'"');
+    const ad=String(r[adc]||'').trim(), [p,yol]=esle(s,ad,unc>=0?r[unc]:'',toc>=0?r[toc]:'');
+    const satir={sn:p?Number(p.sn):Number(s),formSn:Number(s),ad,k,aciklama:acc>=0?String(r[acc]||'').trim():'',p};
+    if(!p){ x.hatalar.push('Formdaki S.N. '+s+' ('+ad+') sistemde bu ilde bulunamadı (ad, topluluk ve sıra tutmuyor).'); continue; }
+    kul.add(p.r);
+    if(Number(p.sn)!==Number(s)) kayan.push(s+'→'+p.sn);
+    if(yol==='topluluk') x.uyarilar.push('Formdaki S.N. '+s+': proje adı farklı, üniversite ve topluluğa göre eşleşti — formda "'+ad+'", sistemde "'+p.ad+'"');
+    if(yol==='sn'&&e1Ad(ad)&&e1Ad(ad)!==e1Ad(p.ad)) x.uyarilar.push('S.N. '+s+': ada göre bulunamadı, sıra numarasına göre eşleşti; proje adı farklı — formda "'+ad+'", sistemde "'+p.ad+'"');
     const top=e1Top(k); if(p.ust&&top>p.ust+0.004) x.uyarilar.push('S.N. '+s+': talep '+tl(top)+' üst sınırı ('+tl(p.ust)+') aşıyor');
     if(!(top>0)&&!satir.aciklama) x.uyarilar.push('S.N. '+s+': talep yok ve açıklama yazılmamış');
     x.satirlar.push(satir);
@@ -843,7 +856,7 @@ function e1Coz(ad,veri){
   if(!x.satirlar.length&&!x.hatalar.length) x.hatalar.push('Formda proje satırı okunamadı. Dosya Excel dışında bir programla kaydedildiyse Excel\'de açıp yeniden kaydedin, sonra tekrar seçin.');
   const gorulen=new Set(x.satirlar.map(s=>s.sn)), eksik=proj.filter(p=>!gorulen.has(Number(p.sn)));
   if(eksik.length) x.uyarilar.push(eksik.length+' proje formda yok (S.N. '+eksik.map(p=>p.sn).join(', ')+') — bunlara dokunulmaz');
-  const ciftler=x.satirlar.filter((s,i,a)=>a.findIndex(t=>t.sn===s.sn)!==i); if(ciftler.length) x.hatalar.push('Aynı S.N. iki kez: '+ciftler.map(s=>s.sn).join(', '));
+  x.bilgi=kayan.length?'Formdaki sıra sistemden farklı: '+kayan.length+' proje adına göre doğru satıra yerleştirildi (form S.N. → sistem S.N.: '+kayan.join(', ')+').':'';
   if(x.hatalar.length) return x;
   x.eslesen=x.satirlar.length; x.toplam=e1Top(x.satirlar.map(s=>e1Top(s.k)));
   x.eskiToplam=e1Top(proj.map(p=>e1Top(p.k)));
