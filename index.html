@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.6.2">
+<meta name="unides-surum" content="2.6.3">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran · ANA ADRES (19.11.2026 geçiş) · eski v13 ekranı: eski_v13_index.html · Yazar: AHMET KÜÇÜKYAĞCI -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -1065,7 +1065,8 @@ function kalanVeriCiz(){
   const l=S.veri.iller;
   let h=donemBaslik()+aktifHtml()+'<div class="ilsec"><select id="ilsec" onchange="kalanIlSec(this.value)"><option value="">— İl seçin —</option>'+
     l.map(i=>'<option'+(i.il===S.il?' selected':'')+' value="'+esc(i.il)+'">'+esc(i.il)+' · '+esc((KDURUM[i.kDurum]||['—'])[0])+(i.toplam?' · '+tl0(i.toplam):'')+'</option>').join('')+'</select>'+
-    '<button class="toplubtn" onclick="kalanBakiyeExcel()" title="5. ve 6. dönem kalan bakiyeleri tek Excel’de, il il renkli">⬇ Kalan bakiye Excel’i</button></div>';
+    '<button class="toplubtn" onclick="kalanBakiyeExcel()" title="5. ve 6. dönem kalan bakiyeleri tek Excel’de, il il renkli">⬇ Kalan bakiye Excel’i</button>'+
+    '<button class="toplubtn" onclick="kalanKontrolExcel()" title="5.+6. dönem kalanları kod kod: kodlar arası aktarma, 81 il, sorunlu iller">⬇ Kalan kontrol Excel’i</button></div>';
   if(!S.il){ $('ana').innerHTML=h+'<div class="bos">Kalan bakiye girmek için il seçin.</div>'; $('kaydetbar').style.display='none'; return; }
   const t=S.taslak, io=l.find(x=>x.il===S.il);
   if(io&&io.kontrol) h+=io.kontrol.onay?'<div class="uyarik" style="background:#E3F4E6;border-color:#9FD3AA;color:#1E5B2A;margin-bottom:10px">✓ Onaylı: '+esc(io.kontrol.onay.kim)+' · '+esc(io.kontrol.onay.zaman)+' (değişiklik kaydedilirse onay düşer)</div>'
@@ -1494,7 +1495,8 @@ function mPanelCiz(){
   let h='<div class="ust"><h2>⇅ Kalan düşme · '+esc(D().ad)+'</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
     '<div class="satirlar">'+sat('Talebi girilen il',String(l.length))+sat('Düşmesi onaylı',on.length+' il')+sat('Onay bekleyen',bek.length+' il'+(bek.length?' ('+bek.map(i=>i.il).join(', ')+')':''))+(gec.length?sat('Onayı geçersiz','<span class="uy">'+gec.length+' il ('+gec.map(i=>esc(i.il)).join(', ')+')</span>',true):'')+'</div>'+
     '<p class="kucuk">Excel’de il il ve kod kod: '+esc(D().ad)+' talebi, '+esc(kaynakAd())+' kalanları, sistemin önerisi ve düzenlenebilir “DÜŞÜLECEK” sütunları. '+(yonMu()?'Düzeltip geri yükleyin; onayladığınız iller gönderime açılır.':'Onay ve düzeltme Ahmet tarafından yapılır.')+'</p>'+
-    '<button class="btn ana" style="width:100%;margin:6px 0" onclick="mExcelIndir()">⬇ Kalan düşme Excel’ini indir</button>';
+    '<button class="btn ana" style="width:100%;margin:6px 0" onclick="mExcelIndir()">⬇ Kalan düşme Excel’ini indir</button>'+
+    '<button class="btn" style="width:100%;margin:0 0 6px" onclick="kalanKontrolExcel()">⬇ Kalan kontrol Excel’i (81 il · kod kod · sorunlu iller)</button>';
   if(yonMu()){
     h+='<label class="btn ikincil" style="display:block;text-align:center;margin:6px 0;cursor:pointer">⬆ Düzeltilmiş Excel’i yükle<input type="file" accept=".xlsx,.xls" style="display:none" onchange="mExcelOku(this.files)"></label>';
     if(bek.length) h+='<button class="btn ikincil" style="width:100%;margin:6px 0" onclick="mTopluOneri()">✓ Onay bekleyen '+bek.length+' ilin sistem önerisini onayla</button>';
@@ -1568,6 +1570,11 @@ function mYukluOnayla(){
 /* --- 5. + 6. dönem kalan bakiyeleri tek Excel (20.11.2026, Ahmet: il il renkli) --- */
 function xlsxIndir(r,mesaj){ const b=atob(r.base64), u=new Uint8Array(b.length); for(let k=0;k<b.length;k++) u[k]=b.charCodeAt(k);
   const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download=r.ad; document.body.appendChild(a); a.click(); a.remove(); if(mesaj) toast(mesaj); }
+function kalanKontrolExcel(){
+  if(window.SAHTE){ toast('Önizlemede bu Excel üretilmez; gerçek sistemde 81 il · kod kod · sorunlu iller iner.'); return; }
+  yuk(true,'Kalan kontrol Excel’i hazırlanıyor…');
+  cagir('kalanKontrolExcel',[S.oturum.token],r=>{ yuk(false); if(!r.ok){ toast(r.mesaj||'Excel hazırlanamadı.'); return; } xlsxIndir(r,'Excel indirildi: '+r.il+' il · '+r.sorunlu+' sorunlu il'+(r.hata?' · ⚠ '+r.hata+' sistem hatası':'')+'.'); });
+}
 function kalanBakiyeExcel(){
   if(window.SAHTE){ toast('Önizlemede bu Excel üretilmez; gerçek sistemde 5. ve 6. dönem tek dosyada, il il renkli iner.'); return; }
   yuk(true,'Kalan bakiye Excel’i hazırlanıyor…');
