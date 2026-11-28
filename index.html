@@ -6,8 +6,8 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.6.3">
-<!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran · ANA ADRES (19.11.2026 geçiş) · eski v13 ekranı: eski_v13_index.html · Yazar: AHMET KÜÇÜKYAĞCI -->
+<meta name="unides-surum" content="2.7.0">
+<!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ANA ADRES · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Nakit Takip"><meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -373,6 +373,58 @@ window.addEventListener('load',()=>{
 });
 window.addEventListener('beforeunload',e=>{ if(S.degisti){ e.preventDefault(); e.returnValue=''; } });
 
+/* ===================== V2.4 · OTOMATİK GÜNCELLEME (60 sn) — 27.11.2026, Ahmet ===================== */
+const GUNCEL_SN=60;
+function guncelKontrol(){
+  if(document.hidden||!S.donem||!S.veri||!S.veri.zaman||S.veri.tur==='DEGERLENDIRME'||S.veri.tur==='BASVURU'||S._gz) return;
+  const d=S.donem;
+  cagir('degisim',[d],r=>{ if(S.donem!==d||!S.veri||!(r&&r.z>S.veri.zaman+1000)) return;
+    const mesgul=S.degisti||$('ort').classList.contains('acik')||$('onayk').classList.contains('acik')||S.gorunum==='giris'||S.gorunum==='yonetim'||S._bosta;
+    if(mesgul) guncelBand(true); else guncelYenile(); },()=>{});
+}
+function guncelBand(ac){ let b=$('guncelbant'); if(!b){ b=document.createElement('div'); b.id='guncelbant'; b.style.cssText='position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:70;background:#6B2D5C;color:#fff;border-radius:999px;padding:9px 16px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer;max-width:92vw;text-align:center';
+    b.onclick=()=>guncelYenile(true); document.body.appendChild(b); } b.innerHTML='🔄 Başka bir kullanıcı veri güncelledi — <b>Yenile</b>'; b.style.display=ac?'block':'none'; }
+function guncelYenile(elle,_ok){
+  if(elle&&S.degisti&&!_ok){ onayKutusu('Kaydedilmemiş değişiklikleriniz var. Güncel veri yüklensin mi?\n(Kaydedilmemiş değişiklikler kaybolur.)','Evet, yenile',()=>guncelYenile(true,true),'Güncel veri'); return; }
+  const d=S.donem; S._gz=true;
+  cagir('veriGetir',[d],v=>{ S._gz=false; if(S.donem!==d) return; guncelBand(false); S.veri=v; if(!S.oturum) saklaYaz('veri_'+d,v);
+    const y=window.scrollY; if(elle) { S.degisti=false; panelKapat(); }
+    if(S.gorunum==='veri'&&S.il){ const ac=S.taslak?{ac1:S.taslak.ac1,acT:S.taslak.acT,ac2:S.taslak.ac2,ac3:S.taslak.ac3,ac4:S.taslak.ac4,acN:S.taslak.acN}:{}; v.tur==='KALAN'?kalanIlSec(S.il,true):ilSec(S.il,true); if(v.tur!=='KALAN'&&S.taslak){ Object.assign(S.taslak,ac); ciz(); } }
+    else ciz();
+    window.scrollTo(0,y); if(elle) toast('✓ Güncel veri yüklendi.'); },()=>{ S._gz=false; });
+}
+setInterval(guncelKontrol,GUNCEL_SN*1000);
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) guncelKontrol(); });
+
+/* ===================== V2.4 · HAREKETSİZLİKTE ÇIKIŞ (15 dk + 30 sn geri sayım) ===================== */
+const BOSTA_DK=15, GERI_SN=30;
+S.sonHareket=Date.now();
+['pointerdown','keydown','wheel','touchstart','scroll','mousemove'].forEach(ev=>document.addEventListener(ev,()=>{ if(!S._bosta) S.sonHareket=Date.now(); },{passive:true,capture:true}));
+function bostaKutu(){ let k=$('bostak'); if(k) return k;
+  k=document.createElement('div'); k.id='bostak'; k.setAttribute('role','alertdialog');
+  k.style.cssText='position:fixed;inset:0;z-index:90;background:rgba(27,35,51,.55);display:none;align-items:center;justify-content:center;padding:16px';
+  k.innerHTML='<div style="background:#fff;border-radius:16px;width:100%;max-width:440px;box-shadow:0 12px 40px rgba(15,23,42,.35);overflow:hidden"><div style="padding:14px 18px;border-bottom:1px solid var(--cizgi);font-weight:700;font-size:16.5px" id="bkb"></div>'+
+    '<div style="padding:14px 18px;font-size:15px;line-height:1.5" id="bki"></div><div style="padding:0 18px 16px;display:flex;justify-content:flex-end"><button class="btn ana" id="bkd"></button></div></div>';
+  document.body.appendChild(k); return k; }
+function bostaKontrol(){
+  if(!S.oturum||S._bosta) return;
+  if(Date.now()-S.sonHareket < BOSTA_DK*60000) return;
+  S._bosta={kalan:GERI_SN}; const k=bostaKutu(); k.style.display='flex';
+  $('bkb').textContent='Oturum kapanmak üzere'; $('bkd').textContent='Devam et'; $('bkd').onclick=bostaDevam;
+  const yaz=()=>{ $('bki').innerHTML='Hiç hareket algılanmadı. <b>'+S._bosta.kalan+' saniye</b> içinde oturumunuz kapatılacaktır.'+(S.degisti?'<div style="margin-top:8px;color:#8A1F12"><b>⚠ Kaydedilmemiş değişiklikleriniz var.</b> Devam etmezseniz kaybolacak.</div>':''); };
+  yaz(); setTimeout(()=>{ try{ $('bkd').focus(); }catch(e){} },30);
+  S._bosta.t=setInterval(()=>{ S._bosta.kalan--; if(S._bosta.kalan<=0){ bostaCikis(); return; } yaz(); },1000);
+}
+function bostaDevam(){ if(!S._bosta) return; clearInterval(S._bosta.t); S._bosta=null; S.sonHareket=Date.now(); $('bostak').style.display='none'; }
+function bostaCikis(){
+  clearInterval(S._bosta.t); S._bosta=null;
+  try{ cagir('cikis',[S.oturum.token],()=>{},()=>{}); }catch(e){}
+  S.degisti=false; panelKapat(); onayKapat(false); oturumBitir();
+  const k=bostaKutu(); $('bkb').textContent='Oturum kapatıldı'; $('bki').textContent='Hiç hareket algılanmadığı için hesabınızdan çıkış yapılmıştır.'; $('bkd').textContent='Tamam';
+  $('bkd').onclick=()=>{ k.style.display='none'; S.sonHareket=Date.now(); }; k.style.display='flex';
+}
+setInterval(bostaKontrol,5000);
+
 function ciz(){
   const A=$('ana'), an=!!S.anim&&!AZHAREKET&&S.gorunum!=='giris'&&S.gorunum!=='yonetim'&&!!S.veri;
   A.classList.toggle('anim',an);
@@ -385,11 +437,12 @@ function cizIc(){
     g.textContent = S.oturum.isim+' ▾'; g.onclick=menuAc;
     $('altbaslik').textContent = S.gorunum==='veri' ? 'Veri girişi' : (S.gorunum==='yonetim'?'Yönetim':'Gözlemci ekranı');
   } else { g.textContent='Giriş'; g.onclick=girisAc; $('altbaslik').textContent='Gözlemci ekranı'; }
-  $('kaydetbar').style.display = (S.gorunum==='veri' && S.il && S.veri && S.veri.tur!=='DEGERLENDIRME') ? 'flex' : 'none';
+  $('kaydetbar').style.display = (S.gorunum==='veri' && S.il && S.veri && S.veri.tur!=='DEGERLENDIRME' && S.veri.tur!=='BASVURU') ? 'flex' : 'none';
   if(S.gorunum==='giris') return girisCiz();
   if(S.gorunum==='yonetim') return yonetimCiz();
   const tur=S.veri&&S.veri.tur;
   if(tur==='DEGERLENDIRME') return degerlendirmeCiz();
+  if(tur==='BASVURU') return basvuruCiz();
   if(tur==='KALAN') return S.gorunum==='veri' ? kalanVeriCiz() : kalanGozlemciCiz();
   if(S.gorunum==='veri') return veriCiz();
   gozlemciCiz();
@@ -494,7 +547,7 @@ function googleGiris(){
   cagir('googleGiris',[],r=>{ yuk(false); if(!r.ok){ $('gh').textContent=r.mesaj; return; } oturumKur(r); });
 }
 function oturumKur(r){
-  S.oturum={token:r.token,isim:r.isim,rol:r.rol,ad:r.ad};
+  S.oturum={token:r.token,isim:r.isim,rol:r.rol,ad:r.ad}; S.sonHareket=Date.now();
   try{ sessionStorage.setItem('unides_oturum',JSON.stringify(S.oturum)); }catch(e){}
   S.gorunum='veri'; nabizBasla(); ciz();
 }
@@ -510,6 +563,7 @@ function menuAc(){
     '<button class="btn ikincil" onclick="git(\'gozlemci\')">Gözlemci ekranı</button>'+
     (D().tur==='TAM'&&S.veri&&S.veri.tur==='TAM'?'<button class="btn ikincil" onclick="topluAc()">⇉ Toplu işlem (aktarım yazıları)</button>':'')+
     (D().tur==='TAM'&&S.veri&&S.veri.tur==='TAM'?'<button class="btn ikincil" onclick="odenekAc()">Ödenek aktarma tablosu (Excel)</button>':'')+
+    (S.veri&&S.veri.devredenler?'<button class="btn ikincil" onclick="devPanelAc()">↪ 8. dönemden düşülecekler</button>':'')+
     (y?'<button class="btn ikincil" onclick="git(\'yonetim\')">Yönetim (dönemler, kullanıcılar, toplu işlemler, geçmiş)</button>':'')+
     (S.veri&&S.veri.excelUrl?'<a class="btn ikincil" style="text-align:center;text-decoration:none" href="'+esc(S.veri.excelUrl)+'" target="_blank">Excel dosyasını aç</a>':'')+
     (S.oturum.ad!=='yonetici'?'<button class="btn ikincil" onclick="sifreAc()">Şifre değiştir</button>':'')+
@@ -547,13 +601,15 @@ function aktifHtml(){
 /* ===================== VERİ GİRİŞİ ===================== */
 function veriCiz(){
   const iller=S.veri.iller.filter(i=>i.proje>0);
-  let h=donemBaslik()+aktifHtml()+'<div class="ilsec"><select id="ilsec" onchange="ilSec(this.value)"><option value="">— İl seçin —</option>'+
-    iller.map(i=>'<option'+(i.il===S.il?' selected':'')+' value="'+esc(i.il)+'">'+esc(i.il)+' · '+esc(birDurum(i))+'</option>').join('')+'</select>'+
+  let h=donemBaslik()+aktifHtml()+onayBand()+'<div class="ilsec"><select id="ilsec" onchange="ilSec(this.value)"><option value="">— İl seçin —</option>'+
+    iller.map(i=>'<option'+(i.il===S.il?' selected':'')+' value="'+esc(i.il)+'">'+(i.m&&i.m.onay&&i.m.onay.var&&!i.m.onay.gecerli?'⛔ ':'')+esc(i.il)+' · '+esc(birDurum(i))+'</option>').join('')+'</select>'+
     '<button class="toplubtn" onclick="topluAc()" title="Birden fazla ile aynı yazıyı tek seferde işle">⇉ Toplu işlem</button>'+
     '<button class="toplubtn" onclick="e1Ac()" title="İllerin gönderdiği EK-1 Excel formlarındaki proje tutarlarını toplu aktar">📥 EK-1 yükle</button>'+
-    (gli()?'<button class="toplubtn" onclick="mPanelAc()" title="5./6. dönem kalanlarının düşülmesi: Excel, düzeltme, onay">⇅ Kalan düşme</button>':'')+'</div>';
+    (gli()?'<button class="toplubtn" onclick="mPanelAc()" title="5./6. dönem kalanlarının düşülmesi: Excel, düzeltme, onay">⇅ Kalan düşme</button>':'')+
+    (gli()?'<button class="toplubtn" onclick="devPanelAc()" title="Birkaç ile özel: 8. dönemde düşülecek / ilave gönderilecek tutarlar">↪ 8. dönemden düşülecekler'+(devListe().length?' ('+devListe().length+')':'')+'</button>':'')+'</div>';
   if(!S.il){ $('ana').innerHTML=h+'<div class="bos">Veri girmek için il seçin.</div>'; return; }
   const t=S.taslak, i=t.il, o=S.veri.iller.find(x=>x.il===S.il);
+  if(t.otoT&&!t.otoUygulandi){ t.otoT.j.forEach(j=>{ i['t'+(j+1)]=t.otoT.t[j]; }); if(t.otoT.j.indexOf(4)>=0&&!String(i.digerKod||'').trim()) i.digerKod=t.otoT.digerKod; t.otoUygulandi=true; }
   h+='<div class="kucuk" style="margin:-2px 0 10px">Durum: '+durumRozet(o)+' · İlin elindeki kalan: <b class="para">'+tl(o.elindeki)+'</b></div>';
 
   // 1 · TALEP
@@ -568,7 +624,8 @@ function veriCiz(){
   // UZUN BÜTÇE TERTİPLERİ (ayrı başlık)
   h+='<details class="bolum" '+(t.acT?'open':'')+' ontoggle="S.taslak.acT=this.open"><summary>Uzun bütçe tertipleri<span class="sag kucuk" id="ozetT"></span></summary><div class="gov">'+
     '<p class="kucuk" style="margin:10px 0 0">İlin üst yazısındaki tertip aynen yazılır. Yalnız talep edilen kodlar görünür.</p>'+
-    KOD.map((k,j)=>'<div class="alan" id="ter'+j+'" style="display:none"><label>'+(j<4?k+' · '+KODAD[j]:'DİĞER')+'</label>'+
+    (t.otoT&&t.otoT.j.length?'<div class="kucuk" style="margin:6px 0 0;background:#F7F2EE;border-radius:8px;padding:6px 10px">ℹ Boş tertipler ilin <b>'+esc(t.otoT.donem)+'</b> tertiplerinden otomatik yazıldı (“'+esc(t.otoT.donem)+'ndan” etiketli). Gerekirse değiştirin; kaydedince tabloya yazılır.</div>':'')+
+    KOD.map((k,j)=>'<div class="alan" id="ter'+j+'" style="display:none"><label>'+(j<4?k+' · '+KODAD[j]:'DİĞER')+(t.otoT&&t.otoT.j.indexOf(j)>=0?' <span class="rozet d4" style="font-size:11px;padding:1px 7px">'+esc(t.otoT.donem)+'ndan</span>':'')+'</label>'+
       (j===4?'<input class="g" placeholder="Ekonomik kod (ör. 03.07)" style="margin-bottom:6px" value="'+esc(i.digerKod)+'" oninput="ilAl(\'digerKod\',this.value)">':'')+
       '<input class="g" placeholder="ör. 33.256.794.16825.9900.58.02.'+(j<4?k:'03.07')+'" value="'+esc(i['t'+(j+1)])+'" oninput="ilAl(\'t'+(j+1)+'\',this.value)"></div>').join('')+
     '<div class="uy" id="teruy"></div></div></details>';
@@ -702,7 +759,12 @@ function taslakKur(ad){
   const o=S.veri.iller.find(x=>x.il===ad);
   return { taban:S.veri.zaman, ac1:true, ac2:false, ac3:false,
     il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
-    projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2})) };
+    projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2})), otoT:tertipOner(ad) };
+}
+/* 27.11.2026 (Ahmet): 8. dönemde uzun tertip boşsa ilin 7. dönemdeki tertibi otomatik yazılır; elle değiştirilebilir, kaydedince tabloya yazılır. */
+function tertipOner(ad){
+  const ot=S.veri&&S.veri.oncekiTertip, x=ot&&ot.iller&&ot.iller[ad]; if(!x) return null;
+  return {donem:ot.donem,j:x.t.map((t,j)=>t&&!String(S.veri.iller.find(i=>i.il===ad).t[j]||'').trim()?j:-1).filter(j=>j>=0),t:x.t,digerKod:x.digerKod};
 }
 function kaydet(zorla){
   if(S.veri&&S.veri.tur==='KALAN') return kalanKaydet(zorla);
@@ -916,8 +978,10 @@ function odenekAc(){
   if(s.secim==='secili') h+='<div class="bolum" style="padding:8px 12px;margin-top:10px;max-height:260px;overflow:auto">'+tum.map(i=>
       '<label style="display:block;padding:4px 0"><input type="checkbox" '+(s.iller.indexOf(i.il)>=0?'checked':'')+' onchange="odIl(\''+esc(i.il)+'\',this.checked)"> '+esc(i.il)+' <span class="kucuk">· '+tl0(i.talep)+' · '+esc(String(i.aktDurum).slice(4)||'—')+'</span></label>').join('')+'</div>';
   const eks=l.filter(i=>i.kod.some((x,j)=>x>0&&!String(i.t[j]||'').trim()));
+  const onaysiz=gli()&&s.secim!=='aktarilan'?l.filter(i=>!i.dusmeOnayli):[];
   h+='<div class="satirlar" style="margin-top:12px">'+sat('İl',l.length+' il')+sat('Satır (kalem)',kalem+'')+sat('Genel toplam','<b>'+tl(top)+'</b>',true)+'</div>'+
     (eks.length?'<div class="uyarit">Tertibi eksik iller: '+eks.map(i=>esc(i.il)).join(', ')+'. Tabloda uzun tertip boş kalır.</div>':'')+
+    (onaysiz.length?'<div class="uyarit" style="border-color:#E59A8E;background:#FBE3DF;color:#8A1F12">⛔ Kalan düşmesi onaysız ya da onaydan sonra değişmiş '+onaysiz.length+' il tabloya ALINMAZ: '+onaysiz.map(i=>esc(i.il)).join(', ')+'</div>':'')+
     '<p class="kucuk">Sütunlar: S.N. · İl · Kısa bütçe kodu · Bütçe kod adı · Uzun bütçe tertibi · Tutar (KDV dâhil). Kopyası Drive\'da "_UYGULAMA / Ödenek Tabloları" klasörüne de kaydedilir.</p>'+
     '<button class="btn ana" style="width:100%" '+(l.length?'':'disabled')+' onclick="odenekOlustur()">Excel oluştur ve indir</button><div id="odsonuc"></div></div>';
   $('panel').innerHTML=h; panelAc();
@@ -934,13 +998,14 @@ function odenekOlustur(){
       const b=atob(r.base64), u=new Uint8Array(b.length); for(let k=0;k<b.length;k++) u[k]=b.charCodeAt(k);
       const url=URL.createObjectURL(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
       const a=document.createElement('a'); a.href=url; a.download=r.ad; document.body.appendChild(a); a.click(); a.remove();
-      $('odsonuc').innerHTML='<p class="kucuk" style="margin-top:10px">✓ <b>'+esc(r.ad)+'</b> hazır: '+r.il+' il, '+r.satir+' kalem, '+tl(r.toplam)+'. İnmediyse <a href="'+url+'" download="'+esc(r.ad)+'">buraya dokunun</a>.</p>';
+      $('odsonuc').innerHTML='<p class="kucuk" style="margin-top:10px">✓ <b>'+esc(r.ad)+'</b> hazır: '+r.il+' il, '+r.satir+' kalem, '+tl(r.toplam)+'. İnmediyse <a href="'+url+'" download="'+esc(r.ad)+'">buraya dokunun</a>.</p>'+
+        ((r.haric||[]).length?'<div class="uyarit" style="margin-top:6px">Tabloya alınmayan (onay): '+r.haric.map(esc).join(', ')+'</div>':'');
     }catch(e){ $('odsonuc').innerHTML='<p class="kucuk">Dosya Drive\'a kaydedildi; indirme başlatılamadı.</p>'; }
   });
 }
 
 /* ===================== V2 · DÖNEM BAŞLIĞI VE AŞAMA ÇUBUĞU ===================== */
-const ASAMA_TAM=['Değerlendirme','Onaylı liste','Nakit talebi','Aktarım','Kapanış (EK-2)','Kalan tutar'];
+const ASAMA_TAM=['Başvuru','Değerlendirme','Onaylı liste','Nakit talebi','Aktarım','Kapanış (EK-2)','Kalan tutar'];
 const ASAMA_KALAN=['Sorgu yazısı','İl cevapları','Kalan işlendi','Sonraki dönemde düşüldü'];
 function donemBaslik(){
   const d=D(), l=d.tur==='KALAN'?ASAMA_KALAN:ASAMA_TAM, k=l.indexOf(d.asama);
@@ -963,6 +1028,88 @@ function degerlendirmeCiz(){
     '<p>Gösterdiğiniz ilgi ve emek için teşekkür ederiz.</p>'+
     '<div class="imza">T.C. Gençlik ve Spor Bakanlığı · Gençlik Hizmetleri Genel Müdürlüğü</div></div>'+
     '<p class="kucuk" style="margin-top:14px;text-align:center">Diğer dönemleri görmek için sağ üstteki dönem listesini kullanın.</p>';
+}
+
+/* ===================== V2.4 · BAŞVURU EKRANI (8. dönem, 27.11.2026) ===================== */
+function basvuruCiz(){
+  const d=D();
+  $('ana').innerHTML=donemBaslik()+'<div class="degerlendirme">'+
+    '<svg viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="56" fill="#fff" opacity=".7"/>'+
+    '<rect x="30" y="34" width="60" height="44" rx="6" fill="#F6E3DD" stroke="#A8455E" stroke-width="3"/>'+
+    '<path d="M30 40l30 22 30-22" stroke="#A8455E" stroke-width="3" fill="none" stroke-linejoin="round"/>'+
+    '<g class="buyutec"><circle cx="84" cy="80" r="14" fill="#fff" stroke="#6B2D5C" stroke-width="4"/>'+
+    '<path d="M84 72v16M76 80h16" stroke="#E0685A" stroke-width="4" stroke-linecap="round"/></g></svg>'+
+    '<h3>BAŞVURULAR<br>DEVAM EDİYOR</h3>'+
+    '<p>ÜNİDES '+esc(d.ad)+' başvuru süreci sürmektedir.</p>'+
+    '<p>Değerlendirme sonrasında onaylanan projeler ve nakit süreçleri bu sayfada il il takip edilebilecek.</p>'+
+    '<p>Gösterdiğiniz ilgi için teşekkür ederiz.</p>'+
+    '<div class="imza">T.C. Gençlik ve Spor Bakanlığı · Gençlik Hizmetleri Genel Müdürlüğü</div></div>'+
+    '<p class="kucuk" style="margin-top:14px;text-align:center">Diğer dönemleri görmek için sağ üstteki dönem listesini kullanın.</p>';
+}
+
+/* ===================== V2.4 · ONAYDAN SONRA DEĞİŞİKLİK BANDI ===================== */
+const onayDusenler=()=>(S.veri&&S.veri.iller||[]).filter(i=>i.talep>0&&i.m&&i.m.onay&&i.m.onay.var&&!i.m.onay.gecerli);
+function onayBand(){
+  if(!S.oturum||!gli()) return '';
+  const l=onayDusenler(); if(!l.length) return '';
+  return '<div class="uyarit" style="border-color:#E59A8E;background:#FBE3DF;color:#8A1F12">⛔ <b>'+l.length+' ilde onaydan sonra değişiklik var — tekrar onay gerekli.</b> Bu iller yeni gönderime, yönetime yazıya ve ödenek tablosuna alınmaz: '+
+    l.map(i=>'<a href="#" onclick="S.gorunum=\'veri\';ilSec(\''+esc(i.il)+'\');return false">'+esc(i.il)+'</a>'+(i.gonderimler&&i.gonderimler.length?' <span class="kucuk">(gönderim yapılmıştı)</span>':'')).join(', ')+'</div>';
+}
+
+/* ===================== V2.4 · 8. DÖNEMDEN DÜŞÜLECEKLER ===================== */
+const DEVTUR={'DÜŞ':'8. dönemden düşülecek','EKLE':'8. dönemde ile ilave gönderilecek'};
+const devListe=()=>(S.veri&&S.veri.devredenler)||[];
+const devAd=k=>((S.donemler||[]).find(x=>x.id===k)||{ad:k+'. Dönem'}).ad;
+function devIlHtml(il){
+  const l=devListe().filter(x=>x.il===il); if(!l.length) return '';
+  return '<div class="altkutu sarikutu" style="margin:8px 0;padding:8px 12px"><b>↪ 8. dönemden düşülecekler</b>'+l.map(x=>'<div class="kucuk" style="margin-top:3px">'+esc(devAd(x.kaynak))+' · '+esc(x.kod)+' · <b class="para">'+(x.tutar===''?'tutar belli değil':tl(x.tutar))+'</b> · '+esc(DEVTUR[x.tur]||x.tur)+(x.aciklama?' · '+esc(x.aciklama):'')+'</div>').join('')+
+    (S.oturum?'<div style="margin-top:6px"><a href="#" onclick="devPanelAc();return false">Listeyi aç / düzenle</a></div>':'')+'</div>';
+}
+function devPanelAc(f){ S.dv=f||null; devPanelCiz(); panelAc(); }
+function devPanelCiz(){
+  const l=devListe(), f=S.dv, top=l.reduce((s,x)=>s+(x.tutar===''?0:(x.tur==='EKLE'?-x.tutar:x.tutar)),0);
+  const iller=((S.veri&&S.veri.iller)||[]).map(i=>i.il), kays=(S.donemler||[]).filter(d=>d.id!=='8');
+  let h='<div class="ust"><h2>↪ 8. dönemden düşülecekler</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
+    '<p class="kucuk" style="margin-top:0">Birkaç ile özel kayıtlar: tutarı yönetime iletildikten sonra kalanı değişen, talebi kalanla karşılanıp artanı olan ya da kalanı düşülmeden nakdi gönderilen iller. 8. dönem talepleri gelince bu tutarlar dikkate alınır.</p>'+
+    (l.length?'<div style="overflow-x:auto"><table class="t"><thead><tr><th>İl</th><th>Kaynak</th><th>Kod</th><th style="text-align:right">Tutar</th><th>Ne yapılacak</th><th>Açıklama</th><th></th></tr></thead><tbody>'+
+      l.map(x=>'<tr><td>'+esc(x.il)+'</td><td>'+esc(devAd(x.kaynak))+'</td><td>'+esc(x.kod)+'</td><td class="s">'+(x.tutar===''?'<span class="uy">belli değil</span>':tl(x.tutar))+'</td><td>'+esc(DEVTUR[x.tur]||x.tur)+(x.durum?'<div class="kucuk">'+esc(x.durum)+'</div>':'')+'</td><td>'+esc(x.aciklama)+'<div class="kucuk">'+esc(x.kim)+' · '+esc(x.zaman)+'</div></td>'+
+        '<td style="white-space:nowrap">'+(S.oturum&&!x.durum?'<button class="btn ikincil" style="padding:5px 10px" onclick="devPanelAc('+x.no+')">✎</button>'+(yonMu()?' <button class="btn ikincil" style="padding:5px 10px" onclick="devIptal('+x.no+')">İptal</button>':''):'')+'</td></tr>').join('')+
+      '<tr style="font-weight:700"><td colspan="3">Toplam (düşülecek − ilave)</td><td class="s">'+tl(top)+'</td><td colspan="3"></td></tr></tbody></table></div>':'<div class="bos">Kayıt yok.</div>');
+  if(S.oturum){
+    const x=(typeof f==='number')?l.find(y=>y.no===f):(f&&typeof f==='object'?f:{});
+    S.dvf=Object.assign({il:'',kaynak:'6',kod:'03.05',tutar:'',tur:'DÜŞ',aciklama:''},x||{});
+    const v=S.dvf;
+    h+='<div class="altbaslik" style="margin-top:14px">'+(v.no?v.no+' numaralı kaydı düzenle':'Yeni kayıt')+'</div>'+
+      '<div class="iki"><div class="alan"><label>İl</label><select class="g" onchange="S.dvf.il=this.value"><option value="">— il —</option>'+iller.map(il=>'<option'+(il===v.il?' selected':'')+'>'+esc(il)+'</option>').join('')+'</select></div>'+
+      '<div class="alan"><label>Kaynak dönem (kalanı)</label><select class="g" onchange="S.dvf.kaynak=this.value">'+kays.map(d=>'<option value="'+esc(d.id)+'"'+(d.id===v.kaynak?' selected':'')+'>'+esc(d.ad)+'</option>').join('')+'</select></div></div>'+
+      '<div class="iki"><div class="alan"><label>Kod</label><select class="g" onchange="S.dvf.kod=this.value">'+KKOD.map(k=>'<option'+(k===v.kod?' selected':'')+'>'+k+'</option>').join('')+'</select></div>'+
+      '<div class="alan"><label>Tutar <span class="kucuk">(belli değilse boş)</span></label><input class="g" inputmode="decimal" value="'+esc(v.tutar===''?'':sayiYaz(v.tutar))+'" oninput="sayiGir(this);S.dvf.tutar=sayiOku(this.value)"></div></div>'+
+      '<div class="alan"><label>Ne yapılacak</label><div class="seg">'+['DÜŞ','EKLE'].map(t=>'<button type="button" class="'+(v.tur===t?'on':'')+'" onclick="S.dvf.tur=\''+t+'\';devPanelAc(Object.assign({},S.dvf))">'+DEVTUR[t]+'</button>').join('')+'</div></div>'+
+      '<div class="alan"><label>Açıklama</label><input class="g" value="'+esc(v.aciklama)+'" oninput="S.dvf.aciklama=this.value"></div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><button class="btn ana" onclick="devKaydet()">'+(v.no?'Kaydet':'+ Ekle')+'</button>'+(v.no?'<button class="btn ikincil" onclick="devPanelAc()">Vazgeç</button>':'')+
+      (l.length?'<button class="btn ikincil" onclick="devExcel()">⬇ Excel</button>':'')+'</div><div id="dvsonuc"></div>';
+  }
+  $('panel').innerHTML=h+'</div>';
+}
+function devKaydet(){
+  const v=S.dvf; if(!v.il){ toast('İl seçin.'); return; } if(Number.isNaN(v.tutar)){ toast('Tutar anlaşılamadı.'); return; }
+  yuk(true,'Kaydediliyor…');
+  cagir('devredenKaydet',[S.oturum.token,{no:v.no||0,il:v.il,kaynak:v.kaynak,kod:v.kod,tutar:v.tutar,tur:v.tur,aciklama:v.aciklama}],r=>{ yuk(false); if(!r.ok){ toast(r.mesaj); return; }
+    S.veri.devredenler=r.liste; devPanelAc(); tik('Kaydedildi'); if(!$('ort').classList.contains('acik')) ciz(); });
+}
+function devIptal(no){ onayKutusu(no+' numaralı kayıt iptal edilsin mi?\n(Kayıt silinmez, “İPTAL” işaretlenir.)','Evet, iptal et',()=>{ yuk(true,'İptal ediliyor…');
+  cagir('devredenIptal',[S.oturum.token,no],r=>{ yuk(false); if(!r.ok){ toast(r.mesaj); return; } S.veri.devredenler=r.liste; devPanelAc(); tik('İptal edildi'); }); },'Kaydı iptal et'); }
+function devExcel(){ yuk(true,'Excel hazırlanıyor…'); cagir('devredenExcel',[S.oturum.token],r=>{ yuk(false); if(!r.ok){ toast(r.mesaj); return; } b64indir(r.base64,r.ad); toast('✓ '+r.ad+' hazır ('+r.satir+' kayıt).'); }); }
+function b64indir(b64,ad){ try{ const b=atob(b64), u=new Uint8Array(b.length); for(let k=0;k<b.length;k++) u[k]=b.charCodeAt(k); const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([u],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); a.download=ad; document.body.appendChild(a); a.click(); a.remove(); }catch(e){ toast('İndirme başlatılamadı; dosya Drive’da “Ödenek Tabloları” klasöründe.'); } }
+/* Kalan kaydından sonra: yönetime iletilmiş ilde kalan değiştiyse fark 8. döneme yazılsın mı? (27.11.2026, Ahmet) */
+function devSor(l){
+  if(!l||!l.length) return; const x=l[0], kalan=l.slice(1), art=x.fark>0;
+  const m=x.il+' ilinin '+x.donem+' tutarı '+(x.iletildi?'yönetime iletildi.':'için bekleyen bir kayıt var.')+'\n\n'+x.kaynakAd+' kalanı (mahsupta): '+tl(x.kalan)+'\n'+x.donem+'de düşülen: '+tl(x.dusulen)+(x.kayitli?'\nDaha önce kaydedilen: '+tl(x.kayitli):'')+
+    '\nFark: '+(art?'+':'−')+tl(Math.abs(x.fark))+'\n\n'+(art?'Bu fark 8. dönemden düşülsün mü?':'Bu tutar 8. dönemde ile ilave gönderilsin mi?')+'\n(Kod: '+x.kod+' — sonra listeden değiştirebilirsiniz.)';
+  onayKutusu(m,art?'Evet, 8. dönemden düş':'Evet, ilave gönder',()=>{ yuk(true,'Kaydediliyor…');
+    cagir('devredenKaydet',[S.oturum.token,{no:x.bosNo||0,il:x.il,kaynak:x.kaynak,kod:x.kod,tutar:Math.abs(x.fark),tur:art?'DÜŞ':'EKLE',aciklama:x.kaynakAd+' kalanı '+x.donem+' tutarı yönetime iletildikten sonra değişti'}],r=>{ yuk(false);
+      if(!r.ok){ toast(r.mesaj); return; } S.veri.devredenler=r.liste; tik('8. döneme yazıldı'); if(S.veri.tur==='KALAN'&&S.il) kalanVeriCiz(); devSor(kalan); }); },'8. dönem için kayıt');
+  if(kalan.length) setTimeout(()=>{},0);
 }
 
 /* ===================== V2 · KALAN BAKİYE DÖNEMİ (5., 6. dönem) ===================== */
@@ -1066,9 +1213,11 @@ function kalanVeriCiz(){
   let h=donemBaslik()+aktifHtml()+'<div class="ilsec"><select id="ilsec" onchange="kalanIlSec(this.value)"><option value="">— İl seçin —</option>'+
     l.map(i=>'<option'+(i.il===S.il?' selected':'')+' value="'+esc(i.il)+'">'+esc(i.il)+' · '+esc((KDURUM[i.kDurum]||['—'])[0])+(i.toplam?' · '+tl0(i.toplam):'')+'</option>').join('')+'</select>'+
     '<button class="toplubtn" onclick="kalanBakiyeExcel()" title="5. ve 6. dönem kalan bakiyeleri tek Excel’de, il il renkli">⬇ Kalan bakiye Excel’i</button>'+
-    '<button class="toplubtn" onclick="kalanKontrolExcel()" title="5.+6. dönem kalanları kod kod: kodlar arası aktarma, 81 il, sorunlu iller">⬇ Kalan kontrol Excel’i</button></div>';
+    '<button class="toplubtn" onclick="kalanKontrolExcel()" title="5.+6. dönem kalanları kod kod: kodlar arası aktarma, 81 il, sorunlu iller">⬇ Kalan kontrol Excel’i</button>'+
+    '<button class="toplubtn" onclick="devPanelAc()" title="Birkaç ile özel: 8. dönemde düşülecek / ilave gönderilecek tutarlar">↪ 8. dönemden düşülecekler'+(devListe().length?' ('+devListe().length+')':'')+'</button></div>';
   if(!S.il){ $('ana').innerHTML=h+'<div class="bos">Kalan bakiye girmek için il seçin.</div>'; $('kaydetbar').style.display='none'; return; }
   const t=S.taslak, io=l.find(x=>x.il===S.il);
+  h+=devIlHtml(S.il);
   if(io&&io.kontrol) h+=io.kontrol.onay?'<div class="uyarik" style="background:#E3F4E6;border-color:#9FD3AA;color:#1E5B2A;margin-bottom:10px">✓ Onaylı: '+esc(io.kontrol.onay.kim)+' · '+esc(io.kontrol.onay.zaman)+' (değişiklik kaydedilirse onay düşer)</div>'
     :'<div class="uyarit">⚠ <b>Bu il onay bekliyor</b> ('+io.kontrol.nedenler.map(esc).join(' · ')+'). <a href="#" onclick="kalanDetay(\''+esc(S.il)+'\');return false">Kontrol et ve onayla</a></div>';
   h+='<details class="bolum" open><summary>İl cevabı</summary><div class="gov">'+
@@ -1153,6 +1302,7 @@ function kalanKaydet(zorla){
     S.veri=r.veri; S.degisti=false; kalanIlSec(S.il); const ki=S.veri.iller.find(x=>x.il===S.il);
     if(!r.degisiklikYok) tik('Kaydedildi');
     toast(r.degisiklikYok?'Değişiklik yoktu.':(ki&&ki.kDurum==='ONAY'?'✓ Kaydedildi. ⚠ Bu il onay bekliyor: il ayrıntısından kontrol edip onaylayın.':'✓ Kaydedildi.'),6000);
+    if(r.devredenSor) setTimeout(()=>devSor(r.devredenSor),400);
   });
 }
 
@@ -1242,7 +1392,7 @@ function topluKaydet(){
       // sıradaki adıma geç: işlenen iller seçili gelir (Ahmet: 2c'den sonra nakit karşılamaya geçsin)
       S.tp={adim:son,d:{},iller:yaz.slice(),hepsi:false,ara:''}; topluCiz();
       toast('Sıradaki adım: '+TADIM.find(x=>x.id===son).ad+' — az önce işlenen '+yaz.length+' il seçili geldi.',6000); });
-    toast('✓ Toplu işlem '+r.no+': '+r.yazilan+' ile işlendi'+(r.atlanan?', '+r.atlanan+' il atlandı (dolu)':'')+'. Geri almak için: Yönetim → Toplu işlemler.',6500);
+    toast('✓ Toplu işlem '+r.no+': '+r.yazilan+' ile işlendi'+(r.atlanan?', '+r.atlanan+' il atlandı'+((r.atlananIller||[]).length?': '+r.atlananIller.join(', '):' (dolu)'):'')+'. Geri almak için: Yönetim → Toplu işlemler.',9000);
   });
 }
 function topluListeCiz(l){
@@ -1298,7 +1448,7 @@ function gGozlemci(){
   const sayac={}; iller.forEach(i=>{ const d=birDurum(i); sayac[d]=(sayac[d]||0)+1; });
   const talep=gTop(iller,'talep'), dus=iller.reduce((s,i)=>s+((i.m&&i.m.dusulen)||0),0), net=gTop(iller,'net'), gon=gTop(iller,'gonderilen'), bek=gTop(iller,'bekleyen');
   const kismi=iller.filter(i=>i.kismi).length, uyar=iller.filter(i=>i.talep>0&&i.m&&i.m.uyarilar.some(u=>u.indexOf('onay bekliyor')>=0||u.indexOf('bilinmiyor')>=0)).length;
-  let h=donemBaslik()+'<div class="kartlar">'+
+  let h=donemBaslik()+onayBand()+'<div class="kartlar">'+
     kpi('Onaylı proje', iller.reduce((s,i)=>s+i.proje,0)+' proje · '+iller.length+' il')+
     kpi('Talep toplamı', tl0(talep), iller.filter(i=>i.talep>0).length+' il')+
     kpi('Düşülen kalan', tl0(dus), kaynakAd()+(uyar?' · ⚠ '+uyar+' ilde kalan onay/bilgi bekliyor':''))+
@@ -1341,7 +1491,7 @@ function gMahsupTablo(i,duzen){
       '<td class="s"><b>'+tl(m.net[j])+'</b></td><td class="s">'+tl((i.kodGonderilen||[])[j]||0)+'</td><td class="s">'+tl((i.kodBekleyen||[])[j]||0)+'</td></tr>').join('')+
     '<tr style="font-weight:700"><td>Toplam</td><td class="s">'+tl(i.talep)+'</td>'+ks.map(kd=>{ const t=m.dus[kd].reduce((s,x)=>s+x,0); return '<td class="s">'+(t>0.004?'−'+tl(t):'—')+'</td>'; }).join('')+
     '<td class="s">'+tl(i.net)+'</td><td class="s">'+tl(i.gonderilen)+'</td><td class="s">'+tl(i.bekleyen)+'</td></tr></tbody></table></div>';
-  h=mDurumKutu(i,duzen)+h;
+  h=mDurumKutu(i,duzen)+h+devIlHtml(i.il);
   if(m.uyarilar.length) h+='<div class="uyarik">⚠ '+m.uyarilar.map(esc).join('<br>⚠ ')+'</div>';
   if(m.notlar.length) h+='<div class="kucuk" style="margin-top:6px;background:#F7F2EE;border-radius:8px;padding:6px 10px">ℹ '+m.notlar.map(esc).join('<br>ℹ ')+'</div>';
   return h;
@@ -1425,7 +1575,9 @@ function mDurumKutu(i,duzen){
   const o=i.m.onay||{}, y=duzen&&yonMu();
   let h, renk;
   if(o.var&&o.gecerli){ renk='yesilkutu'; h='<b>✓ Kalan düşmesi onaylı</b> <span class="kucuk">('+esc(o.kim)+', '+esc(o.zaman)+(o.farkli?' · elle belirlendi':' · sistem önerisi')+')</span>'; }
-  else if(o.var){ renk='kirmizikutu'; h='<b>⛔ Onay geçersiz</b> — kalan ya da talep değişti; düşme yeniden onaylanmalı. Yeni gönderim yapılamaz.'; }
+  else if(o.var){ renk='kirmizikutu'; h='<b>⛔ Onaydan sonra değişiklik var — tekrar onay gerekli</b> <span class="kucuk">(önceki onay: '+esc(o.kim)+', '+esc(o.zaman)+')</span>'+
+    ((o.degisen||[]).length?'<ul style="margin:6px 0 0 18px;padding:0">'+o.degisen.map(x=>'<li>'+esc(x)+'</li>').join('')+'</ul>':'')+
+    '<div class="kucuk" style="margin-top:4px">Yeniden onaylanana kadar bu il yeni gönderime, yönetime yazıya (2a) ve ödenek tablosuna alınmaz'+(i.gonderimler&&i.gonderimler.length?'; önceki gönderim kayıtları değişmez.':'.')+'</div>'; }
   else { renk='sarikutu'; h='<b>Öneri — henüz onaylanmadı.</b> Aşağıdaki düşme sistemin önerisidir. '+(y?'Onaylayın ya da düzeltin;':'Ahmet onaylayınca')+' gönderim ancak onaydan sonra yapılabilir.'; }
   if(y) h+='<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">'+
     (!(o.var&&o.gecerli)||o.farkli?'<button class="btn ana" style="padding:6px 12px" onclick="mOneriOnayla()">✓ Sistem önerisini onayla</button>':'')+
