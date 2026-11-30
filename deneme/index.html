@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.7.0">
+<meta name="unides-surum" content="2.7.1">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -1799,7 +1799,7 @@ function gOner(){
   const top=sec.reduce((s,i)=>s+i.planlanmamis,0), b=sayiOku(tp.gp.butce);
   const hedef = (b===''||Number.isNaN(b)||!(b>0)) ? top : Math.min(b,top);
   tp.gp.oneri={}; let kalan=r2c(hedef);
-  sec.forEach((i,k)=>{ const v = k===sec.length-1 ? kalan : Math.min(i.planlanmamis, Math.floor(hedef*i.planlanmamis/top)); tp.gp.oneri[i.il]=r2c(v); kalan=r2c(kalan-v); });
+  sec.forEach((i,k)=>{ const v = k===sec.length-1 ? kalan : (hedef>=top-0.004 ? i.planlanmamis : Math.min(i.planlanmamis, Math.floor(hedef*i.planlanmamis/top*100)/100)); tp.gp.oneri[i.il]=r2c(v); kalan=r2c(kalan-v); });   // 30.11.2026 (Ahmet): kuruş yuvarlanmaz
   tp.gp.kontrol=false; topluCiz(); if(b>top) toast('Bütçe, planlanmamış toplamdan büyük; en çok '+tl0(top)+' önerildi.');
 }
 function gPlanKaydet(){
