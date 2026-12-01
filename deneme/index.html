@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.7.2">
+<meta name="unides-surum" content="2.7.3">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -1328,13 +1328,32 @@ const TADIM=[
   {id:'gp',ad:'Gönderim planla',ac:'Bütçeye göre illere gönderilecek tutar (kısmi gönderim) · yalnız 7. dönem ve sonrası',alan:[],bekleyen:'1',gonderimli:true}];
 /* İl bu adımı bekliyor mu? 2c ile nakit aynı aşamada (3 · Hazine sürecinde): ödeme emri girilen il 2c listesinden çıkar, nakit listesine geçer (20.11.2026, Ahmet). */
 const odemeEmriVar=i=>!!(i.hTarih&&String(i.hNo||'').trim());
+/* Gönderimli dönem (01.12.2026, sunucu 2.4.2 topluHedefGon_ ile aynı kural): adım, ilin açık gönderimlerinden alanı BOŞ ve önceki adımı girilmiş İLKİNE yazılır.
+   (Eskiden hep son açık gönderime yazılıyordu: 2. gönderimi planlanan ilde 1. gönderimin ödeme emri 2. gönderime düşüyordu.) */
+const TALAN={'2a':['yTarih','ySayi'],'2b':['aTarih','aSayi'],'2c':['hTarih','hNo'],'2n':['nTarih']}, TONCE={'2a':null,'2b':['yTarih','ySayi'],'2c':['aTarih','aSayi'],'2n':['hTarih','hNo']};
+function hedefGon(i,adim,kesin){
+  const acik=(i.gonderimler||[]).filter(g=>!g.nTarih), al=TALAN[adim]||[], bos=g=>al.every(k=>!g[k]), once=TONCE[adim];
+  const uygun=acik.filter(g=>bos(g)&&(!once||once.some(k=>g[k])));
+  if(uygun.length||kesin) return uygun[0]||null;
+  if(acik.length===1) return acik[0];
+  const dolu=acik.filter(g=>!bos(g)); return dolu.length?dolu[dolu.length-1]:null;
+}
+/* Adımın bakacağı kayıt: gönderimli dönemde hedef gönderim (il alanlarıyla aynı adlar), diğerlerinde il. */
+function adimKayit(i,a){
+  if(!gli()) return i;
+  const g=hedefGon(i,a.id); if(!g) return {talep:i.talep};
+  return Object.assign({},g,{talep:i.talep,yonetime:(g.yTarih||g.ySayi)?'Evet':''});
+}
 function adimBekliyor(i,a){
+  if(gli()&&TALAN[a.id]) return !!hedefGon(i,a.id,true);
   if(String(i.aktDurum).charAt(0)!==a.bekleyen) return false;
   if(a.id==='2c') return !odemeEmriVar(i);
   if(a.id==='2n') return odemeEmriVar(i);
   return true;
 }
-function sirauyari(i,a){
+function sirauyari(il,a){
+  const i=adimKayit(il,a);
+  if(gli()&&TALAN[a.id]&&!hedefGon(il,a.id)) return 'bu adıma uygun aşamada gönderim yok (atlanır)';
   if(a.id==='2b'&&i.yonetime!=='Evet') return '2a (yönetime yazı) girilmemiş';
   if(a.id==='2c'&&!i.aTarih) return '2b (aktarım yazısı) girilmemiş';
   if(a.id==='2n'&&!(i.hTarih&&String(i.hNo||'').trim())) return '2c ödeme emri girilmemiş';
@@ -1355,14 +1374,15 @@ function topluCiz(){
   let h='<div class="ust"><h2>⇉ Toplu işlem · '+esc(D().ad)+'</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
     '<div class="altbaslik" style="margin-top:0">1 · Hangi adım?</div><div class="adimlar" style="margin-top:6px">'+
     TADIM.filter(x=>!x.gonderimli||gli()).map(x=>'<button class="'+(x.id===tp.adim?'on':'')+'" onclick="S.tp.adim=\''+x.id+'\';S.tp.d={};topluCiz()"><b>'+esc(x.ad)+'</b><span class="kucuk">'+esc(x.ac)+'</span></button>').join('')+'</div>'+
-    (gli()?'<div class="kucuk" style="margin-top:8px">Bu dönemde 2a/2b/2c/nakit adımları her ilin <b>son açık gönderimine</b> yazılır.</div>':'')+
+    (gli()?'<div class="kucuk" style="margin-top:8px">Bu dönemde 2a/2b/2c/nakit adımları her ilin <b>bu adımı bekleyen gönderimine</b> yazılır (ör. 1. gönderim hazinedeyken 2. gönderim planlandıysa ödeme emri 1. gönderime). Hangi gönderime yazılacağı il adının yanında görünür.</div>':'')+
     '<div class="altbaslik" style="margin-top:16px">2 · Hangi iller? <span class="kucuk" style="font-weight:400">('+secili.length+' seçili)</span></div>'+
     '<div class="seg" style="margin-top:6px"><button type="button" onclick="topluTumu(true)">Listedekilerin tümünü seç</button><button type="button" onclick="topluTumu(false)">Seçimi temizle</button>'+
     '<button type="button" '+((S.sonOdenek||[]).length?'':'disabled title="Bu oturumda henüz ödenek tablosu indirilmedi"')+' onclick="topluOdenek()">Son indirilen ödenek tablosundaki iller'+((S.sonOdenek||[]).length?' ('+S.sonOdenek.length+')':'')+'</button></div>'+
     '<label class="kucuk" style="display:block;margin-top:8px"><input type="checkbox" '+(tp.hepsi?'checked':'')+' onchange="S.tp.hepsi=this.checked;topluCiz()"> Yalnız bu adımı bekleyenleri değil, tüm illeri göster</label>'+
     '<input class="ara" style="margin:8px 0 0" placeholder="İl ara…" value="'+esc(tp.ara)+'" oninput="S.tp.ara=this.value;topluCiz();setTimeout(()=>{const e=document.querySelector(\'#panel .ara\');if(e){e.focus();e.setSelectionRange(e.value.length,e.value.length);}},0)">'+
-    '<div class="ilsecliste">'+(aday.filter(i=>!q||i.il.indexOf(q)>=0).map(i=>{ const u=sirauyari(i,a);
-      return '<label><input type="checkbox" '+(tp.iller.indexOf(i.il)>=0?'checked':'')+' onchange="topluIl(\''+esc(i.il)+'\',this.checked)"> <span><b>'+esc(i.il)+'</b> <span class="kucuk">· '+tl0(i.talep)+' · '+esc(String(i.aktDurum).slice(4)||'—')+'</span>'+(u?' <span class="uy" style="font-weight:400">⚠ '+esc(u)+'</span>':'')+'</span></label>'; }).join('')||'<div class="bos" style="padding:14px">Bu adımı bekleyen il yok.</div>')+'</div>'+
+    '<div class="ilsecliste">'+(aday.filter(i=>!q||i.il.indexOf(q)>=0).map(i=>{ const u=sirauyari(i,a), hg=gli()&&TALAN[a.id]?hedefGon(i,a.id):null;
+      const ne=hg?(hg.no+'. gönderim · '+tl0(hg.toplam||0)+' · '+(hg.asamaAd||'')):String(i.aktDurum).slice(4)||'—';
+      return '<label><input type="checkbox" '+(tp.iller.indexOf(i.il)>=0?'checked':'')+' onchange="topluIl(\''+esc(i.il)+'\',this.checked)"> <span><b>'+esc(i.il)+'</b> <span class="kucuk">· '+(hg?'':tl0(i.talep)+' · ')+esc(ne)+'</span>'+(u?' <span class="uy" style="font-weight:400">⚠ '+esc(u)+'</span>':'')+'</span></label>'; }).join('')||'<div class="bos" style="padding:14px">Bu adımı bekleyen il yok.</div>')+'</div>'+
     '<div class="altbaslik" style="margin-top:16px">3 · Bilgi (bir kez girilir, seçilen tüm illere yazılır)</div><div class="iki">'+
     a.alan.map(f=>'<div class="alan"><label>'+esc(f[1])+'</label><input class="g" type="'+f[2]+'" value="'+esc(tp.d[f[0]]||'')+'" oninput="S.tp.d[\''+f[0]+'\']=this.value"></div>').join('')+'</div>'+
     (a.sabit?'<div class="kucuk" style="margin-top:6px">“Yönetime yazıldı mı?” alanı da otomatik “Evet” yapılır.</div>':'')+
@@ -1383,7 +1403,7 @@ function topluOnizle(){
   if(!tp.iller.length){ $('tpon').innerHTML='<div class="uyarit" style="margin-top:10px">En az bir il seçin.</div>'; return; }
   if(eksik.length){ $('tpon').innerHTML='<div class="uyarit" style="margin-top:10px">Doldurun: '+eksik.map(f=>esc(f[1])).join(', ')+'</div>'; return; }
   const l=tp.iller.map(il=>S.veri.iller.find(i=>i.il===il)).filter(Boolean);
-  const dolu=l.filter(i=>a.alan.some(f=>String(i[f[0]]||'').trim()&&String(i[f[0]])!==String(tp.d[f[0]])));
+  const dolu=l.filter(il=>{ const i=adimKayit(il,a); return a.alan.some(f=>String(i[f[0]]||'').trim()&&String(i[f[0]])!==String(tp.d[f[0]])); }).map(il=>Object.assign({},adimKayit(il,a),{il:il.il}));
   const sira=l.map(i=>[i,sirauyari(i,a)]).filter(x=>x[1]);
   const top=l.reduce((s,i)=>s+i.talep,0);
   $('tpon').innerHTML='<div class="satirlar" style="margin-top:12px">'+sat('Adım',a.ad)+a.alan.map(f=>sat(f[1],f[2]==='date'?trTarih(tp.d[f[0]]):tp.d[f[0]])).join('')+
@@ -1398,7 +1418,8 @@ function topluKaydet(){
   yuk(true,'Toplu işlem kaydediliyor…');
   cagir('topluIslem',[S.oturum.token,S.donem,tp.adim,tp.d,tp.iller,uz],r=>{
     yuk(false); if(!r.ok){ toast(r.mesaj||'Kaydedilemedi.'); return; }
-    const alan=TADIM.find(x=>x.id===tp.adim).alan[0][0], yaz=tp.iller.filter(il=>{ const i=r.veri.iller.find(x=>x.il===il); return i&&String(i[alan]||'')===String(tp.d[alan]||''); });
+    const alan=TADIM.find(x=>x.id===tp.adim).alan[0][0], atl=(r.atlananIller||[]).map(x=>String(x).split(' (')[0]);
+    const yaz=gli()?tp.iller.filter(il=>atl.indexOf(il)<0):tp.iller.filter(il=>{ const i=r.veri.iller.find(x=>x.il===il); return i&&String(i[alan]||'')===String(tp.d[alan]||''); });
     S.veri=r.veri; const SIRA={'2a':'2b','2b':'2c','2c':'2n'}, son=SIRA[tp.adim]; S.tp=null; ciz();
     topluTikGoster(yaz,r.no,()=>{
       if(!son){ panelKapat(); tik(r.yazilan+' il işlendi'); return; }
@@ -1470,8 +1491,10 @@ function gGozlemci(){
     kpi('Henüz gönderilmeyen', tl0(bek), (kismi?kismi+' il kısmen aktarıldı · ':'')+iller.filter(i=>i.bekleyen>0).length+' il', true)+
   '</div>';
   h+='<div style="margin:-4px 0 12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ana" onclick="gBekleyenAc()">📋 Henüz gönderilmeyenler ('+tl0(bek)+')</button></div>';
-  const dkT=k=>iller.filter(i=>dk(i.aktDurum)===k).reduce((s,i)=>s+(k==='1'?i.planlanmamis:i.yolda||0),0);
-  h+=akis('Para şu an nerede?',[['Kalanla karşılanan',dus,'#8FBF9F'],['Henüz planlanmadı',gTop(iller,'planlanmamis'),'#E9B44C'],['Yönetimde',dkT('2'),'#D3A2C4'],['Hazine sürecinde',dkT('3'),'#A8627F'],['Gönderildi',gon,'#6B2D5C']],talep);
+  /* 01.12.2026: gönderim gönderim toplanır (eskiden ilin son gönderiminin aşamasına göre ilin tamamı tek kutuya giriyordu;
+     2 gönderimli illerle planlanıp yönetime yazılmamış gönderimler hiçbir kutuda görünmüyordu). */
+  const gA=k=>iller.reduce((s,i)=>s+(i.gonderimler||[]).filter(g=>!g.nTarih&&g.asama===k).reduce((t,g)=>t+(g.toplam||0),0),0);
+  h+=akis('Para şu an nerede?',[['Kalanla karşılanan',dus,'#8FBF9F'],['Henüz planlanmadı',gTop(iller,'planlanmamis'),'#E9B44C'],['Yönetime iletilecek',gA('1'),'#F2D49B'],['Yönetimde',gA('2'),'#D3A2C4'],['Hazine sürecinde',gA('3'),'#A8627F'],['Gönderildi',gon,'#6B2D5C']],talep);
   const hb={}; v.iller.forEach(i=>{ if(!(i.proje>0||i.talep>0)){ hb[i.il]={renk:'#F4EFEB',pasif:true,durum:'Onaylı projesi yok'}; return; }
     const d=birDurum(i); hb[i.il]={renk:HRENK[d]||'#D8CFC8',durum:d,alt:'Net '+tl0(i.net)+' · Gönderilen '+tl0(i.gonderilen)+(i.bekleyen>0?' · Bekleyen '+tl0(i.bekleyen):'')}; });
   h+=harita(hb, DURUMLAR.filter(d=>sayac[d[0]]).map(d=>[d[0]+' ('+sayac[d[0]]+')',HRENK[d[0]]||'#D8CFC8',"filtre('"+(S.filtre===d[0]?'':d[0])+"')",S.filtre===d[0]]), ilDetay, S.filtre?(il=>hb[il]&&hb[il].durum===S.filtre):null);
