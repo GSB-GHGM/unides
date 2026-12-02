@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.8.0">
+<meta name="unides-surum" content="2.8.1">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -803,6 +803,22 @@ function e1Sayi(v){
 }
 const e1Top=k=>Math.round(k.reduce((s,x)=>s+(Number(x)||0),0)*100)/100;
 const e1Esit=(a,b)=>Math.abs((Number(a)||0)-(Number(b)||0))<0.005;
+/* 02.12.2026 (Ahmet: COP31 EK-2'si 7. döneme yüklenebildi — engellensin). Formun dönemi PARAMETRE sayfasındaki "Süreç" satırından okunur
+   ("7. DÖNEM", "COP31 … ÖZEL ÇAĞRI DÖNEMİ"). Açık dönemden farklıysa dosya AKTARILAMAZ. Dönem okunamazsa uyarı verilir ve il kendiliğinden seçilmez. */
+function e1Donem(wb,x){
+  const par=wb.SheetNames.find(n=>e1Ust(n)==='PARAMETRE'); let sur='';
+  if(par){ const P=XLSX.utils.sheet_to_json(wb.Sheets[par],{header:1,raw:true,defval:''}); sur=String((P.find(r=>e1Ust(r[0]).indexOf('SÜREÇ')===0)||[])[1]||'').trim(); }
+  const u=e1Ust(sur), fd=u.indexOf('COP31')>=0?'cop31':((u.match(/(\d+)\s*\.?\s*DÖNEM/)||[])[1]||''), ad=D().ad;
+  if(!fd){ x.uyarilar.push((sur?'Formun dönemi anlaşılamadı ("'+sur+'")':'Formda dönem bilgisi (PARAMETRE sayfası) yok')+'; açık dönem '+ad+' — doğru dönemde olduğunuzu kontrol edin.'); return true; }
+  if(fd!==String(S.donem)){ const hd=(S.donemler||[]).find(d=>String(d.id)===fd);
+    x.hatalar.push('Bu form '+(hd?hd.ad:'"'+sur+'"')+' formu; açık dönem '+ad+'. Başka dönemin formu aktarılamaz — üstten '+(hd?'“'+hd.ad+'”':'doğru dönemi')+' seçip tekrar yükleyin.'); return false; }
+  return true;
+}
+/* Ek güvence: formdaki hiçbir proje adı/topluluğu ildeki projelerle uyuşmuyorsa (yalnız sıra no tuttu) aktarılmaz. */
+function e1AdsizMi(x){
+  const n=x.uyarilar.filter(m=>m.indexOf('ada göre bulunamadı')>0).length;
+  if(x.satirlar.length&&n===x.satirlar.length) x.hatalar.push('Formdaki proje adlarının hiçbiri bu dönemin '+x.il+' projeleriyle uyuşmuyor — form başka bir döneme ait olabilir. Aktarılmadı.');
+}
 function e1Kutuphane(sonra){
   if(window.XLSX) return sonra();
   const s=document.createElement('script'); s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
@@ -880,9 +896,7 @@ function e1Coz(ad,veri){
   x.il=sil.il;
   const kj=R[ilS].findIndex(v=>e1Ust(v)==='KONTROL'); let kontrol=''; if(kj>=0) for(let j=kj+1;j<R[ilS].length;j++){ if(String(R[ilS][j]).trim()){ kontrol=String(R[ilS][j]).trim(); break; } }
   if(kontrol&&e1Ust(kontrol)!=='UYARI YOK') x.uyarilar.push('Formun kendi kontrolü: "'+kontrol+'"');
-  const par=wb.SheetNames.find(n=>e1Ust(n)==='PARAMETRE');
-  if(par){ const P=XLSX.utils.sheet_to_json(wb.Sheets[par],{header:1,raw:true,defval:''}), sur=(P.find(r=>e1Ust(r[0]).indexOf('SÜREÇ')===0)||[])[1];
-    if(sur&&e1Ad(sur)!==e1Ad(D().ad)) x.uyarilar.push('Form "'+sur+'" için hazırlanmış; açık dönem '+D().ad+'.'); }
+  if(!e1Donem(wb,x)) return x;   // 02.12.2026 (Ahmet): başka dönemin formu aktarılamaz
   // başlık satırı ve sütunlar
   const bs=R.findIndex(r=>e1Ust(r[0])==='S.N.');
   if(bs<0){ x.hatalar.push('Proje tablosunun başlığı (S.N.) bulunamadı.'); return x; }
@@ -920,6 +934,7 @@ function e1Coz(ad,veri){
   if(!x.satirlar.length&&!x.hatalar.length) x.hatalar.push('Formda proje satırı okunamadı. Dosya Excel dışında bir programla kaydedildiyse Excel\'de açıp yeniden kaydedin, sonra tekrar seçin.');
   const gorulen=new Set(x.satirlar.map(s=>s.sn)), eksik=proj.filter(p=>!gorulen.has(Number(p.sn)));
   if(eksik.length) x.uyarilar.push(eksik.length+' proje formda yok (S.N. '+eksik.map(p=>p.sn).join(', ')+') — bunlara dokunulmaz');
+  e1AdsizMi(x);
   x.bilgi=kayan.length?'Formdaki sıra sistemden farklı: '+kayan.length+' proje adına göre doğru satıra yerleştirildi (form S.N. → sistem S.N.: '+kayan.join(', ')+').':'';
   if(x.hatalar.length) return x;
   x.eslesen=x.satirlar.length; x.toplam=e1Top(x.satirlar.map(s=>e1Top(s.k)));
@@ -1039,9 +1054,7 @@ function e2Coz(ad,veri){
   x.il=sil.il;
   const kj=R[ilS].findIndex(v=>e1Ust(v)==='KONTROL'); let kontrol=''; if(kj>=0) for(let j=kj+1;j<R[ilS].length;j++){ if(String(R[ilS][j]).trim()){ kontrol=String(R[ilS][j]).trim(); break; } }
   if(kontrol&&e1Ust(kontrol)!=='UYARI YOK') x.uyarilar.push('Formun kendi kontrolü: "'+kontrol+'"');
-  const par=wb.SheetNames.find(n=>e1Ust(n)==='PARAMETRE');
-  if(par){ const P=XLSX.utils.sheet_to_json(wb.Sheets[par],{header:1,raw:true,defval:''}), sur=(P.find(r=>e1Ust(r[0]).indexOf('SÜREÇ')===0)||[])[1];
-    if(sur&&e1Ad(sur).indexOf(e1Ad(String(S.donem)==='cop31'?'COP31':D().ad))<0) x.uyarilar.push('Form "'+sur+'" için hazırlanmış; açık dönem '+D().ad+'.'); }
+  if(!e1Donem(wb,x)) return x;   // 02.12.2026 (Ahmet): başka dönemin formu aktarılamaz
   // kod bazında kalan dağılımı (yalnız bilgi): "Ekonomik kod" satırı + "Kalan nakit" satırı
   const ekS=R.findIndex((r,i)=>i<15&&H(i)==='EKONOMİK KOD'), knS=R.findIndex((r,i)=>i<15&&H(i).indexOf('KALAN NAKİT (TL)')===0);
   if(ekS>=0&&knS>=0){ const B=R[ekS].map(e1Ust), dj=['03.02','03.03','03.05','06.01','DİĞER'].map(t=>B.indexOf(t));
@@ -1087,6 +1100,7 @@ function e2Coz(ad,veri){
   if(!x.satirlar.length&&!x.hatalar.length) x.hatalar.push('Formda proje satırı okunamadı. Dosya Excel dışında bir programla kaydedildiyse Excel\'de açıp yeniden kaydedin, sonra tekrar seçin.');
   const gorulen=new Set(x.satirlar.map(s=>s.sn)), eksik=proj.filter(p=>!gorulen.has(Number(p.sn)));
   if(eksik.length) x.uyarilar.push(eksik.length+' proje formda yok (S.N. '+eksik.map(p=>p.sn).join(', ')+') — bunlara dokunulmaz');
+  e1AdsizMi(x);
   x.bilgi=kayan.length?'Formdaki sıra sistemden farklı: '+kayan.length+' proje adına göre doğru satıra yerleştirildi (form S.N. → sistem S.N.: '+kayan.join(', ')+').':'';
   if(x.hatalar.length) return x;
   x.eslesen=x.satirlar.length;
