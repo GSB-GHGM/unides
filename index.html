@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.8.2">
+<meta name="unides-surum" content="2.9.0">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ANA ADRES · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -470,7 +470,7 @@ function gozlemciCiz(){
     kpi('Aktarılan', tl0(top('aktarilan')), iller.filter(i=>dk(i.aktDurum)==='4').length+' il', false, top('talep')?top('aktarilan')/top('talep'):0)+
     kpi('Harcanan', tl0(top('harcanan')), '', false, top('aktarilan')?top('harcanan')/top('aktarilan'):0)+
     kpi('İllerin elindeki kalan tutar', tl0(top('elindeki')),'', true)+
-  '</div>';
+  '</div>'+(kalanlilar().length?'<div style="margin:-4px 0 12px"><button class="toplubtn" onclick="kalanliAc()">💰 Kalanı olan iller ('+kalanlilar().length+(kalanlilar().filter(x=>!x.karar).length?' · '+kalanlilar().filter(x=>!x.karar).length+' karar bekliyor':'')+')</button></div>':'');
   const sA=k=>iller.filter(i=>dk(i.aktDurum)===k).reduce((s,i)=>s+i.talep,0);
   h+=akis('Para şu an nerede?',[['Yönetime iletilecek',sA('1'),'#E9B44C'],['Yönetimde',sA('2'),'#D3A2C4'],['Hazine sürecinde',sA('3'),'#A8627F'],['İllerin elinde',Math.max(0,top('elindeki')),'#6B2D5C'],['Harcandı',top('harcanan'),'#4F9D69']]);
   const hb={}; v.iller.forEach(i=>{ if(!(i.proje>0||i.talep>0)){ hb[i.il]={renk:'#F4EFEB',pasif:true,durum:'Onaylı projesi yok'}; return; }
@@ -506,7 +506,8 @@ function ilDetay(ad){
     (i.nTarih?sat('Nakit karşılandı',trTarih(i.nTarih)):''))+
     sat('Aktarılan',tl(i.aktarilan))+sat('Kapanış formu (EK-2)',(i.ek2||'—')+(i.e2Tarih?' · '+trTarih(i.e2Tarih):'')+(i.e2Sayi?' · '+esc(i.e2Sayi):''))+sat('Harcanan',tl(i.harcanan))+
     sat('İlin elindeki kalan tutar','<b>'+tl(i.elindeki)+'</b>',true)+
-    sat('Kalan tutar ne olacak?',i.kDurum?esc(i.kDurum)+(i.kAciklama?' · '+esc(i.kAciklama):''):'—')+(i.not?sat('Not',i.not):'')+'</div>';
+    (e2kVar(i)?sat('Kalanın kod dağılımı (EK-2)',e2kYazi(i.e2k),true):'')+
+    sat('Kalan tutar ne olacak?',i.kDurum?esc(i.kDurum)+(i.kAciklama?' · '+esc(i.kAciklama):''):(i.ek2==='Geldi'&&i.elindeki>0.005?'<span class="uy">Karar bekleniyor</span>':'—'),true)+(i.not?sat('Not',i.not):'')+'</div>'+devIlHtml(ad);
   if(gli()) h+='<div class="altbaslik" style="margin-top:14px">Kalan düşme ('+esc(kaynakAd())+')</div>'+gMahsupTablo(i)+'<div class="altbaslik" style="margin-top:14px">Gönderimler</div>'+gGonderimListe(i,false);
   h+='<table class="t"><thead><tr><th>S.N.</th><th>Proje</th><th style="text-align:right">Talep</th><th>Kapanış (EK-2)</th><th style="text-align:right">Kalan</th></tr></thead><tbody>'+
     ps.map(p=>'<tr><td>'+p.sn+'</td><td>'+esc(p.ad)+'<div class="kucuk">'+esc(p.tur)+(p.uni?' · '+esc(p.uni):'')+'</div>'+
@@ -564,6 +565,7 @@ function menuAc(){
     (D().tur==='TAM'&&S.veri&&S.veri.tur==='TAM'?'<button class="btn ikincil" onclick="topluAc()">⇉ Toplu işlem (aktarım yazıları)</button>':'')+
     (D().tur==='TAM'&&S.veri&&S.veri.tur==='TAM'?'<button class="btn ikincil" onclick="odenekAc()">Ödenek aktarma tablosu (Excel)</button>':'')+
     (S.veri&&S.veri.devredenler?'<button class="btn ikincil" onclick="devPanelAc()">↪ 8. dönemden düşülecekler</button>':'')+
+    (S.veri&&S.veri.tur==='TAM'&&kalanlilar().length?'<button class="btn ikincil" onclick="kalanliAc()">💰 Kalanı olan iller ('+kalanlilar().length+')</button>':'')+
     (y?'<button class="btn ikincil" onclick="git(\'yonetim\')">Yönetim (dönemler, kullanıcılar, toplu işlemler, geçmiş)</button>':'')+
     (S.veri&&S.veri.excelUrl?'<a class="btn ikincil" style="text-align:center;text-decoration:none" href="'+esc(S.veri.excelUrl)+'" target="_blank">Excel dosyasını aç</a>':'')+
     (S.oturum.ad!=='yonetici'?'<button class="btn ikincil" onclick="sifreAc()">Şifre değiştir</button>':'')+
@@ -607,7 +609,8 @@ function veriCiz(){
     '<button class="toplubtn" onclick="e1Ac()" title="İllerin gönderdiği EK-1 Excel formlarındaki proje tutarlarını toplu aktar">📥 EK-1 yükle</button>'+
     '<button class="toplubtn" onclick="e2Ac()" title="İllerin gönderdiği EK-2 kapanış formlarındaki proje durumu ve harcananları toplu aktar">📥 EK-2 yükle</button>'+
     (gli()?'<button class="toplubtn" onclick="mPanelAc()" title="5./6. dönem kalanlarının düşülmesi: Excel, düzeltme, onay">⇅ Kalan düşme</button>':'')+
-    (gli()?'<button class="toplubtn" onclick="devPanelAc()" title="Birkaç ile özel: 8. dönemde düşülecek / ilave gönderilecek tutarlar">↪ 8. dönemden düşülecekler'+(devListe().length?' ('+devListe().length+')':'')+'</button>':'')+'</div>';
+    (S.veri.devredenler?'<button class="toplubtn" onclick="devPanelAc()" title="8. dönemde düşülecek / ilave gönderilecek tutarlar (EK-2 kararıyla gelenler dahil)">↪ 8. dönemden düşülecekler'+(devListe().length?' ('+devListe().length+')':'')+'</button>':'')+
+    (kalanlilar().length?'<button class="toplubtn" onclick="kalanliAc()" title="EK-2 gelmiş, elinde kalan olan iller ve kalan kararı">💰 Kalanı olan iller ('+kalanlilar().length+(kalanlilar().filter(x=>!x.karar).length?' · '+kalanlilar().filter(x=>!x.karar).length+' karar bekliyor':'')+')</button>':'')+'</div>';
   if(!S.il){ $('ana').innerHTML=h+'<div class="bos">Veri girmek için il seçin.</div>'; return; }
   const t=S.taslak, i=t.il, o=S.veri.iller.find(x=>x.il===S.il);
   if(t.otoT&&!t.otoUygulandi){ t.otoT.j.forEach(j=>{ i['t'+(j+1)]=t.otoT.t[j]; }); if(t.otoT.j.indexOf(4)>=0&&!String(i.digerKod||'').trim()) i.digerKod=t.otoT.digerKod; t.otoUygulandi=true; }
@@ -657,9 +660,13 @@ function veriCiz(){
   // 4 · TOPLAM KALAN TUTAR
   h+='<details class="bolum" '+(t.ac4?'open':'')+' ontoggle="S.taslak.ac4=this.open"><summary>4 · Kalan tutar<span class="sag kucuk" id="ozet4"></span></summary><div class="gov">'+
     '<div class="hesap" id="hesap4" style="margin-top:0"></div>'+
-    seg('Kalan tutar ne olacak?','kDurum',['Sonraki dönemde düşülecek','Başka projede kullanılacak','İade edildi'],i.kDurum)+
+    '<div class="alan"><label>Kalanın kod dağılımı (TL) <span class="kucuk">— EK-2 formundaki “Kalan nakit” satırı; EK-2 yüklenince kendiliğinden gelir</span></label><div class="kodlar" style="margin-top:4px">'+
+      KOD.map((k,j)=>'<div><label>'+k+'</label><input class="g" inputmode="decimal" value="'+esc(sayiYaz(i['e2k'+(j+1)]))+'" oninput="sayiGir(this);ilAl(\'e2k'+(j+1)+'\',this.value,true)"></div>').join('')+'</div><div class="kucuk" id="e2kuy" style="margin-top:4px"></div></div>'+
+    seg('Kalan tutar ne olacak?','kDurum',KD_SEC,i.kDurum)+
+    '<div id="kdnot" style="margin:-4px 0 10px"></div>'+
     '<div class="alan"><label>Açıklama (yazı tarihi/sayısı, hangi proje vb.)</label><textarea class="g" rows="2" oninput="ilAl(\'kAciklama\',this.value)">'+esc(i.kAciklama)+'</textarea></div>'+
-    '<div class="kucuk">Seçim yapılınca ilin durumu “Tamamlandı” olur. Elinde kalan yoksa seçim gerekmez.</div></div></details>';
+    dev8Il(S.il)+
+    '<div class="kucuk">Seçim yapılınca ilin durumu “Tamamlandı” olur. Karar kesin değilse seçim yapmayın; il “Kalanı olan iller” listesinde “karar bekleniyor” olarak görünür.</div></div></details>';
 
   // NOT
   h+='<details class="bolum" '+(t.acN||i.not?'open':'')+' ontoggle="S.taslak.acN=this.open"><summary>Not</summary><div class="gov"><div class="alan"><textarea class="g" rows="2" oninput="ilAl(\'not\',this.value)">'+esc(i.not)+'</textarea></div></div></details>';
@@ -735,6 +742,10 @@ function hesapla(){
   const aktarilan = aktarildi? talep : 0;
   const akt = aktarildi?'4 · Nakit aktarıldı': i.aTarih?'3 · Hazine sürecinde – Genel Müdürlükten çıktı': (i.yonetime==='Evet'?'2 · Yönetimden aktarım bekleniyor':(i.resmi==='Geldi'?'1 · Yönetime iletilmeli':''));
   const elindeki = gli()? ((S.veri.iller.find(x=>x.il===S.il)||{}).elindeki||0) : aktarilan-harc;
+  const e2k=[1,2,3,4,5].map(j=>i['e2k'+j]), e2Nan=e2k.some(x=>Number.isNaN(x)); if(e2Nan) hatali=true;
+  const e2t=Math.round(e2k.reduce((s,x)=>s+(x===''||x==null||isNaN(x)?0:Number(x)),0)*100)/100;
+  const eu=$('e2kuy'); if(eu) eu.innerHTML= e2Nan?'<span class="uy">Tutar anlaşılamadı (yalnız rakam).</span>':(e2t>0?'Dağılım toplamı <b class="para">'+tl(e2t)+'</b>'+(Math.abs(e2t-elindeki)>0.009?' · <span class="uy">ilin elindeki kalandan ('+tl(elindeki)+') farklı — kontrol edin</span>':' · ilin elindeki kalanla aynı'):'');
+  const kn=$('kdnot'); if(kn) kn.innerHTML=kdNot(i,e2k,e2t,elindeki);
   const eksik=[]; kod.forEach((x,j)=>{ const d=$('ter'+j); if(d) d.style.display = x>0?'block':'none'; if(x>0 && !String(i['t'+(j+1)]||'').trim()) eksik.push(j<4?KOD[j]:'DİĞER'); });
   if(kod[4]>0 && !String(i.digerKod||'').trim()) eksik.push('DİĞER kodu');
   const tu=$('teruy'); if(tu) tu.textContent = eksik.length? 'Tertip eksik: '+eksik.join(', ') : '';
@@ -761,7 +772,7 @@ function ilSec(ad,_ok){
 function taslakKur(ad){
   const o=S.veri.iller.find(x=>x.il===ad);
   return { taban:S.veri.zaman, ac1:true, ac2:false, ac3:false,
-    il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,e2Tarih:o.e2Tarih||'',e2Sayi:String(o.e2Sayi||''),kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
+    il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,e2Tarih:o.e2Tarih||'',e2Sayi:String(o.e2Sayi||''),e2k1:e2kAl(o,0),e2k2:e2kAl(o,1),e2k3:e2kAl(o,2),e2k4:e2kAl(o,3),e2k5:e2kAl(o,4),kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
     projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2})), otoT:tertipOner(ad) };
 }
 /* 27.11.2026 (Ahmet): 8. dönemde uzun tertip boşsa ilin 7. dönemdeki tertibi otomatik yazılır; elle değiştirilebilir, kaydedince tabloya yazılır. */
@@ -785,7 +796,8 @@ function kaydet(zorla){
     ciz();
     if(r.degisiklikYok) toast('Değişiklik yoktu.');
     else tik('Kaydedildi');
-    if(!r.degisiklikYok) toast(r.excel&&r.excel.ok ? '✓ Kaydedildi. Excel güncellendi.' : '✓ Kaydedildi. Excel güncellenemedi: '+(r.excel&&r.excel.mesaj||''), 5000);
+    if(!r.degisiklikYok) toast((r.excel&&r.excel.ok ? '✓ Kaydedildi. Excel güncellendi.' : '✓ Kaydedildi. Excel güncellenemedi: '+(r.excel&&r.excel.mesaj||''))+
+      (r.dev?' ↪ '+r.dev+'.':'')+(r.devHata?' ⚠ 8. dönem listesi güncellenemedi: '+r.devHata+' — ilde kararı yeniden kaydedin.':''), r.dev||r.devHata?9000:5000);
   });
 }
 
@@ -963,7 +975,7 @@ function e1Sira(l,n,sonuc){
   const projeler=x.satirlar.map(s=>{ const p=byR[s.p.r]||s.p; return {r:p.r,k:s.k,aciklama:s.aciklama||p.aciklama||'',durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2}; });
   const veri={il:x.digerKod&&x.digerKod!==String(o.digerKod||'').trim()?{digerKod:x.digerKod}:{},projeler};
   cagir('kaydet',[S.oturum.token,S.donem,x.il,veri,E1.taban||S.veri.zaman,false],r=>{
-    if(r.ok){ S.veri=r.veri; x.sec=false; x.tip='ayni'; x.secilebilir=false; sonuc.push([x.il,true,r.degisiklikYok?'değişiklik yoktu':'kaydedildi'+(r.excel&&r.excel.ok===false?' (Excel güncellenemedi)':'')]); }
+    if(r.ok){ S.veri=r.veri; x.sec=false; x.tip='ayni'; x.secilebilir=false; sonuc.push([x.il,true,r.degisiklikYok?'değişiklik yoktu':'kaydedildi'+(r.excel&&r.excel.ok===false?' (Excel güncellenemedi)':'')+(r.dev?' · '+r.dev:'')+(r.devHata?' · ⚠ 8. dönem listesi güncellenemedi: '+r.devHata:'')]); }
     else sonuc.push([x.il,false,r.cakisma?'siz dosyayı okurken başka biri bu ili değiştirdi — dosyayı yeniden okuyun':(r.mesaj||'kaydedilemedi')]);
     e1Sira(l,n+1,sonuc);
   },m=>{ sonuc.push([x.il,false,m]); e1Sira(l,n+1,sonuc); });
@@ -994,7 +1006,7 @@ function e2Ciz(){
     '<label class="btn ana" style="display:block;text-align:center;margin:8px 0 12px;cursor:pointer">📂 Excel dosyalarını seç<input id="e2dosya" type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="e2Oku(this.files)"></label>';
   if(d.length){
     h+='<div class="satirlar">'+sat('Okunan dosya',String(d.length))+sat('Aktarılacak',sec.length+' il ('+yeniIl+' yeni, '+degIl+' önceki kapanış bilgisinin üzerine)')+
-      sat('Harcanan toplamı','<b>'+tl(sec.reduce((s,x)=>s+x.harcanan,0))+'</b>')+sat('Kalan toplamı (formdaki)','<b>'+tl(sec.reduce((s,x)=>s+x.kalan,0))+'</b>',true)+'</div>';
+      sat('Harcanan toplamı','<b>'+tl(sec.reduce((s,x)=>s+x.harcanan,0))+'</b>',true)+sat('Kalan toplamı (formdaki)','<b>'+tl(sec.reduce((s,x)=>s+x.kalan,0))+'</b>',true)+'</div>';
     h+=d.map((x,ix)=>e2Kart(x,ix)).join('');
     h+='<button class="btn ana" style="width:100%;margin:12px 0" '+(sec.length?'':'disabled ')+'onclick="e2Aktar()">✓ Seçilenleri aktar ('+sec.length+' il)</button>';
   }
@@ -1005,7 +1017,7 @@ function e2Kart(x,ix){
   let h='<div style="border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;margin:8px 0;background:'+renk+'">'+
     '<label style="display:flex;gap:8px;align-items:flex-start;cursor:'+(x.secilebilir?'pointer':'default')+'"><input type="checkbox" style="margin-top:4px;width:18px;height:18px" '+(x.sec?'checked ':'')+(x.secilebilir?'':'disabled ')+'onchange="E2.dosyalar['+ix+'].sec=this.checked;e2Ciz()">'+
     '<div style="flex:1;min-width:0"><b>'+esc(x.il||'İl okunamadı')+'</b> · <span class="kucuk">'+esc(x.dosya)+'</span><br><span class="kucuk">'+esc(etiket)+'</span>'+
-    (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti'+(x.gerc||x.iptal?' · '+x.gerc+' gerçekleşti, '+x.iptal+' iptal':'')+' · Gönderilen <span class="para">'+tl(x.gonderilen)+'</span> · Harcanan <b class="para">'+tl(x.harcanan)+'</b> · Kalan <b class="para">'+tl(x.kalan)+'</b>'+(x.tip==='degisik'?' · '+x.degisen.length+' projede değişiklik':'')+'</div>':'')+'</div></label>';
+    (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti'+(x.gerc||x.iptal?' · '+x.gerc+' gerçekleşti, '+x.iptal+' iptal':'')+' · Gönderilen <span class="para">'+tl(x.gonderilen)+'</span> · Harcanan <b class="para">'+tl(x.harcanan)+'</b> · Kalan <b class="para">'+tl(x.kalan)+'</b>'+(x.tip==='degisik'?' · '+x.degisen.length+' projede değişiklik':'')+(x.dagDeg?' · kalan dağılımı '+(e2kVar(S.veri.iller.find(i=>i.il===x.il)||{})?'değişti':'yazılacak'):'')+'</div>':'')+'</div></label>';
   if(x.hatalar.length) h+='<div style="color:#9A1F1F;margin-top:6px">'+x.hatalar.map(m=>'⛔ '+esc(m)).join('<br>')+'</div>';
   if(x.bilgi) h+='<div class="kucuk" style="color:#1F4E79;margin-top:6px">ℹ '+esc(x.bilgi)+'</div>';
   if(x.uyarilar.length) h+='<div style="color:#8A5A00;margin-top:6px">'+x.uyarilar.map(m=>'⚠ '+esc(m)).join('<br>')+'</div>';
@@ -1107,13 +1119,15 @@ function e2Coz(ad,veri){
   x.eslesen=x.satirlar.length;
   x.gonderilen=e1Top(x.satirlar.map(s=>Number(s.g)||0)); x.harcanan=e1Top(x.satirlar.map(s=>Number(s.h)||0)); x.kalan=e1Top(x.satirlar.map(s=>s.kalan));
   x.gerc=x.satirlar.filter(s=>s.durum==='Gerçekleştirildi').length; x.iptal=x.satirlar.filter(s=>s.durum==='İptal edildi').length;
+  x.dagDeg=!!x.dagilim&&x.dagilim.some((v,j)=>!e1Esit(Number(v)||0,Number((sil.e2k||[])[j])||0));
+  if(x.dagDeg&&sil.kDurum===KD_DUS) x.bilgi=(x.bilgi?x.bilgi+' ':'')+'Bu ilde “8. dönemden düşülecek” seçili: aktarınca 8. dönem kaydı formdaki yeni dağılımla güncellenir.';
   if(x.dagilim&&!e1Esit(e1Top(x.dagilim),x.kalan)) x.uyarilar.push('Formdaki kod bazında kalan dağılımı ('+tl(e1Top(x.dagilim))+') projelerin kalanıyla ('+tl(x.kalan)+') eşleşmiyor');
   const hBos=v=>v===''||v==null, hDeg=(a,b)=>hBos(a)!==hBos(b)||(!hBos(a)&&!e1Esit(a,b));
   const pDeg=s=>s.durum!==String(s.p.durum||'')||hDeg(s.h,s.p.harcanan)||s.aciklama!==String(s.p.aciklama2||'');
   const doluydu=proj.some(p=>p.durum||(p.harcanan!==''&&p.harcanan!=null)||String(p.aciklama2||'').trim());
   x.degisen=x.satirlar.filter(pDeg);
   const ek2Deg=sil.ek2!=='Geldi';
-  x.tip=!x.degisen.length&&!ek2Deg?'ayni':(doluydu?'degisik':'yeni');
+  x.tip=!x.degisen.length&&!ek2Deg&&!x.dagDeg?'ayni':(doluydu?'degisik':'yeni');
   return x;
 }
 function e2Aktar(){
@@ -1129,8 +1143,9 @@ function e2Sira(l,n,sonuc){
   /* EK-1 tutarları ve açıklaması sistemdeki güncel hâliyle aynen geri gönderilir (sunucu her alanı yazar) */
   const projeler=x.satirlar.map(s=>{ const p=byR[s.p.r]||s.p; return {r:p.r,k:p.k.slice(),aciklama:p.aciklama||'',durum:s.durum,harcanan:s.h,aciklama2:s.aciklama}; });
   const veri={il:{ek2:'Geldi'},projeler};
+  if(x.dagilim) x.dagilim.forEach((v,j)=>{ veri.il['e2k'+(j+1)]=v>0?v:''; });   // 02.12.2026 (V2.9.0): kod bazında kalan dağılımı İLLER AN–AR'ye
   cagir('kaydet',[S.oturum.token,S.donem,x.il,veri,E2.taban||S.veri.zaman,false],r=>{
-    if(r.ok){ S.veri=r.veri; x.sec=false; x.tip='ayni'; x.secilebilir=false; sonuc.push([x.il,true,r.degisiklikYok?'değişiklik yoktu':'kaydedildi'+(r.excel&&r.excel.ok===false?' (Excel güncellenemedi)':'')]); }
+    if(r.ok){ S.veri=r.veri; x.sec=false; x.tip='ayni'; x.secilebilir=false; sonuc.push([x.il,true,r.degisiklikYok?'değişiklik yoktu':'kaydedildi'+(r.excel&&r.excel.ok===false?' (Excel güncellenemedi)':'')+(r.dev?' · '+r.dev:'')+(r.devHata?' · ⚠ 8. dönem listesi güncellenemedi: '+r.devHata:'')]); }
     else sonuc.push([x.il,false,r.cakisma?'siz dosyayı okurken başka biri bu ili değiştirdi — dosyayı yeniden okuyun':(r.mesaj||'kaydedilemedi')]);
     e2Sira(l,n+1,sonuc);
   },m=>{ sonuc.push([x.il,false,m]); e2Sira(l,n+1,sonuc); });
@@ -1254,6 +1269,56 @@ function onayBand(){
 }
 
 /* ===================== V2.4 · 8. DÖNEMDEN DÜŞÜLECEKLER ===================== */
+/* ===================== EK-2 KALAN KARARI (02.12.2026 · V2.9.0 · Ahmet) =====================
+   EK-2 kalanı olan il için karar: “8. dönemden düşülecek” seçilip kaydedilince kalanın kod dağılımı “8. dönemden düşülecekler”
+   listesine otomatik yazılır (sunucu V2.5.0). Karar/dağılım değişirse eski kayıt İPTAL edilir. Kesin değilse seçim yapılmaz. */
+const KD_DUS='8. dönemden düşülecek', KD_ESKI='Sonraki dönemde düşülecek';
+const KD_SEC=[KD_DUS,'Düşülmeyecek','Başka projede kullanılacak','İade edildi'];
+function e2kAl(o,j){ const v=(o.e2k||[])[j]; return v===undefined||v===null?'':v; }
+const e2kVar=i=>(i.e2k||[]).some(v=>Number(v)>0);
+const e2kYazi=a=>(a||[]).map((v,j)=>Number(v)>0?KOD[j]+' <span class="para">'+tl(v)+'</span>':'').filter(Boolean).join(' · ')||'—';
+const dev8=il=>devListe().filter(x=>x.il===il&&String(x.kaynak)===String(S.donem));
+function dev8Il(il){
+  const l=dev8(il); if(!l.length) return '';
+  return '<div class="altkutu sarikutu" style="margin:0 0 10px;padding:8px 12px"><b>↪ 8. dönemden düşülecekler listesinde ('+esc(D().ad)+')</b>'+l.map(x=>'<div class="kucuk" style="margin-top:3px">'+esc(x.kod)+' · <b class="para">'+(x.tutar===''?'tutar belli değil':tl(x.tutar))+'</b>'+(x.oto?' · otomatik (EK-2 kararı)':' · elle girilmiş')+' · '+esc(x.kim)+' '+esc(x.zaman)+'</div>').join('')+'</div>';
+}
+function kdNot(i,e2k,e2t,elindeki){
+  const k=i.kDurum||'';
+  if(k===KD_DUS){
+    if(!(e2t>0)) return '<div class="uy">“8. dönemden düşülecek” için yukarıdaki kod dağılımını girin; dağılım olmadan kaydedilemez.</div>';
+    return '<div class="kucuk" style="color:#1F4E79">↪ Kaydedince “8. dönemden düşülecekler” listesine kod kod yazılır: '+e2k.map((v,j)=>Number(v)>0?KOD[j]+' '+tl(v):'').filter(Boolean).join(' · ')+'. Fikriniz değişirse başka seçenek seçin ya da seçimi kaldırın (aynı düğmeye tekrar dokunun); kayıt iptal edilir.</div>';
+  }
+  if(k===KD_ESKI) return '<div class="uy">Eski seçim: “'+KD_ESKI+'” (8. dönem listesine kayıt açmaz). 8. dönemden düşmek kesinleşince “'+KD_DUS+'”i seçip kaydedin.</div>';
+  if(k==='Düşülmeyecek') return '<div class="kucuk">8. döneme kayıt açılmaz; kalan bilgisi tabloda kalır.</div>';
+  if(!k&&i.ek2==='Geldi'&&elindeki>0.005) return '<div class="kucuk">Karar bekleniyor: kesinleşince seçin. Kalan bu sırada “Kalanı olan iller” listesinde görünür.</div>';
+  return '';
+}
+/* EK-2'si gelmiş ya da kararı girilmiş, elinde kalan olan iller */
+function kalanlilar(){
+  if(!S.veri||S.veri.tur!=='TAM'||!S.veri.iller) return [];
+  return S.veri.iller.filter(i=>(i.ek2==='Geldi'||i.kDurum)&&Number(i.elindeki)>0.005).map(i=>{
+    const l=dev8(i.il), karar=i.kDurum&&i.kDurum!==KD_ESKI?i.kDurum:'';
+    return {i,karar,eski:i.kDurum===KD_ESKI,dev:l.reduce((s,x)=>s+(x.tutar===''?0:(x.tur==='EKLE'?-x.tutar:x.tutar)),0),devSay:l.length};
+  });
+}
+function kalanliAc(){
+  const l=kalanlilar(), top=f=>l.filter(f).reduce((s,x)=>s+x.i.elindeki,0), bek=l.filter(x=>!x.karar), dus=l.filter(x=>x.karar===KD_DUS);
+  let h='<div class="ust"><h2>💰 Kalanı olan iller · '+esc(D().ad)+'</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
+    '<p class="kucuk" style="margin-top:0">EK-2 kapanış formu gelmiş ya da kalan kararı girilmiş, elinde kalan olan iller. Karar il ekranındaki “4 · Kalan tutar” bölümünden verilir; “8. dönemden düşülecek” seçilince tutar kod kod “8. dönemden düşülecekler” listesine yazılır.</p>'+
+    '<div class="satirlar">'+sat('Kalanı olan il',l.length+' il · <b class="para">'+tl(top(()=>true))+'</b>',true)+sat('Karar bekleyen',bek.length+' il · '+tl(top(x=>!x.karar)))+sat('8. dönemden düşülecek',dus.length+' il · '+tl(top(x=>x.karar===KD_DUS)))+'</div>';
+  h+=l.length?'<div style="overflow-x:auto"><table class="t" style="min-width:620px"><thead><tr><th>İl</th><th style="text-align:right">Elindeki kalan</th><th>Kod dağılımı (EK-2)</th><th>Karar</th><th style="text-align:right">8. dönem listesinde</th></tr></thead><tbody>'+
+    l.map(x=>'<tr style="cursor:pointer" onclick="kalanliGit(\''+esc(x.i.il)+'\')"><td><b>'+esc(x.i.il)+'</b></td><td class="s">'+tl(x.i.elindeki)+'</td><td class="kucuk">'+(e2kVar(x.i)?e2kYazi(x.i.e2k):'<span class="uy">girilmemiş</span>')+'</td>'+
+      '<td>'+(x.karar?esc(x.karar):'<span class="uy">Karar bekleniyor</span>'+(x.eski?'<div class="kucuk">eski seçim: '+esc(KD_ESKI)+'</div>':''))+(x.i.kAciklama?'<div class="kucuk">'+esc(x.i.kAciklama)+'</div>':'')+'</td>'+
+      '<td class="s">'+(x.devSay?tl(x.dev):'—')+(x.karar===KD_DUS&&x.devSay&&Math.abs(x.dev-x.i.elindeki)>0.009?'<div class="kucuk uy">elindekinden farklı</div>':'')+'</td></tr>').join('')+'</tbody></table></div>'+
+    '<p class="kucuk">Satıra dokununca '+(S.oturum?'ilin veri girişi açılır.':'ilin ayrıntısı açılır.')+'</p>':'<div class="bos">Kalanı olan il yok.</div>';
+  $('panel').innerHTML=h+'</div>'; panelAc();
+}
+function kalanliGit(ad){
+  if(!S.oturum){ panelKapat(); ilDetay(ad); return; }
+  if(S.degisti&&S.il!==ad){ toast('Önce açık ildeki değişiklikleri kaydedin.'); return; }
+  panelKapat(); S.gorunum='veri'; S.il=ad; S.degisti=false; S.taslak=taslakKur(ad); S.taslak.ac1=false; S.taslak.ac4=true; nabiz(); ciz();
+  setTimeout(()=>{ const e=document.querySelector('details.bolum[open] #hesap4'); if(e) e.scrollIntoView({behavior:'smooth',block:'center'}); },60);
+}
 const DEVTUR={'DÜŞ':'8. dönemden düşülecek','EKLE':'8. dönemde ile ilave gönderilecek'};
 const devListe=()=>(S.veri&&S.veri.devredenler)||[];
 const devAd=k=>((S.donemler||[]).find(x=>x.id===k)||{ad:k+'. Dönem'}).ad;
@@ -1269,7 +1334,7 @@ function devPanelCiz(){
   let h='<div class="ust"><h2>↪ 8. dönemden düşülecekler</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
     '<p class="kucuk" style="margin-top:0">Birkaç ile özel kayıtlar: tutarı yönetime iletildikten sonra kalanı değişen, talebi kalanla karşılanıp artanı olan ya da kalanı düşülmeden nakdi gönderilen iller. 8. dönem talepleri gelince bu tutarlar dikkate alınır.</p>'+
     (l.length?'<div style="overflow-x:auto"><table class="t"><thead><tr><th>İl</th><th>Kaynak</th><th>Kod</th><th style="text-align:right">Tutar</th><th>Ne yapılacak</th><th>Açıklama</th><th></th></tr></thead><tbody>'+
-      l.map(x=>'<tr><td>'+esc(x.il)+'</td><td>'+esc(devAd(x.kaynak))+'</td><td>'+esc(x.kod)+'</td><td class="s">'+(x.tutar===''?'<span class="uy">belli değil</span>':tl(x.tutar))+'</td><td>'+esc(DEVTUR[x.tur]||x.tur)+(x.durum?'<div class="kucuk">'+esc(x.durum)+'</div>':'')+'</td><td>'+esc(x.aciklama)+'<div class="kucuk">'+esc(x.kim)+' · '+esc(x.zaman)+'</div></td>'+
+      l.map(x=>'<tr><td>'+esc(x.il)+'</td><td>'+esc(devAd(x.kaynak))+'</td><td>'+esc(x.kod)+'</td><td class="s">'+(x.tutar===''?'<span class="uy">belli değil</span>':tl(x.tutar))+'</td><td>'+esc(DEVTUR[x.tur]||x.tur)+(x.oto?'<div class="kucuk">otomatik · EK-2 kalan kararı</div>':'')+(x.durum?'<div class="kucuk">'+esc(x.durum)+'</div>':'')+'</td><td>'+esc(x.aciklama)+'<div class="kucuk">'+esc(x.kim)+' · '+esc(x.zaman)+'</div></td>'+
         '<td style="white-space:nowrap">'+(S.oturum&&!x.durum?'<button class="btn ikincil" style="padding:5px 10px" onclick="devPanelAc('+x.no+')">✎</button>'+(yonMu()?' <button class="btn ikincil" style="padding:5px 10px" onclick="devIptal('+x.no+')">İptal</button>':''):'')+'</td></tr>').join('')+
       '<tr style="font-weight:700"><td colspan="3">Toplam (düşülecek − ilave)</td><td class="s">'+tl(top)+'</td><td colspan="3"></td></tr></tbody></table></div>':'<div class="bos">Kayıt yok.</div>');
   if(S.oturum){
