@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.8.1">
+<meta name="unides-surum" content="2.8.2">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ANA ADRES · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -504,7 +504,7 @@ function ilDetay(ad){
     sat('Aktarım',i.aktDurum?i.aktDurum.slice(4)+(i.aTarih?' · '+trTarih(i.aTarih)+(i.aSayi?' · '+i.aSayi:''):''):'—')+
     (i.hTarih||i.hNo?sat('Ödeme emri',(i.hTarih?trTarih(i.hTarih):'')+(i.hNo?' · No '+esc(i.hNo):'')):'')+
     (i.nTarih?sat('Nakit karşılandı',trTarih(i.nTarih)):''))+
-    sat('Aktarılan',tl(i.aktarilan))+sat('Kapanış formu (EK-2)',i.ek2||'—')+sat('Harcanan',tl(i.harcanan))+
+    sat('Aktarılan',tl(i.aktarilan))+sat('Kapanış formu (EK-2)',(i.ek2||'—')+(i.e2Tarih?' · '+trTarih(i.e2Tarih):'')+(i.e2Sayi?' · '+esc(i.e2Sayi):''))+sat('Harcanan',tl(i.harcanan))+
     sat('İlin elindeki kalan tutar','<b>'+tl(i.elindeki)+'</b>',true)+
     sat('Kalan tutar ne olacak?',i.kDurum?esc(i.kDurum)+(i.kAciklama?' · '+esc(i.kAciklama):''):'—')+(i.not?sat('Not',i.not):'')+'</div>';
   if(gli()) h+='<div class="altbaslik" style="margin-top:14px">Kalan düşme ('+esc(kaynakAd())+')</div>'+gMahsupTablo(i)+'<div class="altbaslik" style="margin-top:14px">Gönderimler</div>'+gGonderimListe(i,false);
@@ -649,6 +649,8 @@ function veriCiz(){
   // 3 · KAPANIŞ
   h+='<details class="bolum" '+(t.ac3?'open':'')+' ontoggle="S.taslak.ac3=this.open"><summary><span>3 · Kapanış (EK-2)<small class="kucuk" style="display:block;font-weight:400">Tüm projeler tamamlandıktan sonra gelen kapanış formu (EK-2) ile doldurulacak</small></span><span class="sag kucuk" id="ozet3"></span></summary><div class="gov">'+
     seg('Kapanış formu (EK-2) geldi mi?','ek2',['Geldi','Gelmedi'],i.ek2)+
+    '<div class="iki"><div class="alan"><label>Resmi yazı tarihi <span class="kucuk">(isteğe bağlı)</span></label><input class="g" type="date" value="'+esc(i.e2Tarih)+'" oninput="ilAl(\'e2Tarih\',this.value)"></div>'+
+    '<div class="alan"><label>Resmi yazı sayısı <span class="kucuk">(isteğe bağlı)</span></label><input class="g" value="'+esc(i.e2Sayi)+'" oninput="ilAl(\'e2Sayi\',this.value)"></div></div>'+
     '<div class="alan"><label>Projeler — kapanış durumu ve harcanan</label>'+t.projeler.map((p,ix)=>projeEk2(p,ix)).join('')+'</div>'+
     '<div class="hesap" id="hesap3"></div></div></details>';
 
@@ -759,7 +761,7 @@ function ilSec(ad,_ok){
 function taslakKur(ad){
   const o=S.veri.iller.find(x=>x.il===ad);
   return { taban:S.veri.zaman, ac1:true, ac2:false, ac3:false,
-    il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
+    il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,e2Tarih:o.e2Tarih||'',e2Sayi:String(o.e2Sayi||''),kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
     projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2})), otoT:tertipOner(ad) };
 }
 /* 27.11.2026 (Ahmet): 8. dönemde uzun tertip boşsa ilin 7. dönemdeki tertibi otomatik yazılır; elle değiştirilebilir, kaydedince tabloya yazılır. */
