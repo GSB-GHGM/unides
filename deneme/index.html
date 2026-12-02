@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.7.3">
+<meta name="unides-surum" content="2.8.0">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -606,6 +606,7 @@ function veriCiz(){
     iller.map(i=>'<option'+(i.il===S.il?' selected':'')+' value="'+esc(i.il)+'">'+(i.m&&i.m.onay&&i.m.onay.var&&!i.m.onay.gecerli?'⛔ ':'')+esc(i.il)+' · '+esc(birDurum(i))+'</option>').join('')+'</select>'+
     '<button class="toplubtn" onclick="topluAc()" title="Birden fazla ile aynı yazıyı tek seferde işle">⇉ Toplu işlem</button>'+
     '<button class="toplubtn" onclick="e1Ac()" title="İllerin gönderdiği EK-1 Excel formlarındaki proje tutarlarını toplu aktar">📥 EK-1 yükle</button>'+
+    '<button class="toplubtn" onclick="e2Ac()" title="İllerin gönderdiği EK-2 kapanış formlarındaki proje durumu ve harcananları toplu aktar">📥 EK-2 yükle</button>'+
     (gli()?'<button class="toplubtn" onclick="mPanelAc()" title="5./6. dönem kalanlarının düşülmesi: Excel, düzeltme, onay">⇅ Kalan düşme</button>':'')+
     (gli()?'<button class="toplubtn" onclick="devPanelAc()" title="Birkaç ile özel: 8. dönemde düşülecek / ilave gönderilecek tutarlar">↪ 8. dönemden düşülecekler'+(devListe().length?' ('+devListe().length+')':'')+'</button>':'')+'</div>';
   if(!S.il){ $('ana').innerHTML=h+'<div class="bos">Veri girmek için il seçin.</div>'; return; }
@@ -957,6 +958,174 @@ function e1Son(sonuc){
   const iyi=sonuc.filter(s=>s[1]), kotu=sonuc.filter(s=>!s[1]);
   ciz(); e1Ciz(); panelAc();
   onayKutusu(iyi.length+' il aktarıldı'+(iyi.length?': '+iyi.map(s=>s[0]).join(', '):'')+'.'+(kotu.length?'\n\nAktarılamayan '+kotu.length+' il:\n'+kotu.map(s=>'• '+s[0]+': '+s[2]).join('\n'):''),'Tamam',null,kotu.length?'Aktarım tamamlandı (sorunlu iller var)':'Aktarım tamamlandı');
+}
+/* ===================== EK-2 KAPANIŞ EXCEL'LERİNİ YÜKLE (02.12.2026 · Ahmet: EK-1 gibi EK-2 de otomatik yüklensin) =====================
+   İllerin doldurduğu ÜNİDES EK-2 formu (sayfa "EK-2 KAPANIŞ") tarayıcıda okunur; dosya hiçbir yere yüklenmez.
+   Eşleşme EK-1 ile aynı (ad + üniversite + topluluk, sonra S.N.). Yazılan: projenin kapanış durumu, harcanan, EK-2 açıklaması ve ilde
+   "Kapanış formu (EK-2) geldi mi? = Geldi". Formdaki gönderilen nakit ve kod bazında kalan dağılımı yalnız kontrol/bilgi için gösterilir, yazılmaz.
+   EK-1 tutarları, tertipler, resmî yazı ve aktarım alanları değişmez. */
+const E2={dosyalar:[]};
+const E2_DURUM={'GERÇEKLEŞTİ':'Gerçekleştirildi','GERÇEKLEŞTİRİLDİ':'Gerçekleştirildi','İPTAL EDİLDİ':'İptal edildi','İPTAL':'İptal edildi'};
+function e2Ac(){
+  if(S.degisti){ toast('Önce açık ildeki değişiklikleri kaydedin.'); return; }
+  if(!S.veri||S.veri.tur!=='TAM'){ toast('EK-2 yalnız proje dönemlerinde yüklenir.'); return; }
+  E2.dosyalar=[]; E2.taban=0; e2Ciz(); panelAc();
+}
+function e2Ciz(){
+  const d=E2.dosyalar, sec=d.filter(x=>x.sec), yeniIl=sec.filter(x=>x.tip==='yeni').length, degIl=sec.filter(x=>x.tip==='degisik').length;
+  let h='<div class="ust"><h2>📥 EK-2 kapanış formlarını yükle · '+esc(D().ad)+'</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
+    '<p class="kucuk" style="margin-top:0">İllerin gönderdiği EK-2 proje kapanış ve kalan nakit formlarını seçin (birden fazla seçilebilir). Her projenin kapanış durumu, harcanan tutarı ve açıklaması il ve proje adına göre eşleştirilir; ilde “EK-2 geldi” işaretlenir. Kaydetmeden önce kontrol listesi gösterilir. Dosyalar yalnız bu bilgisayarda okunur, hiçbir yere yüklenmez. EK-1 tutarları ve aktarım bilgileri değişmez.</p>'+
+    '<label class="btn ana" style="display:block;text-align:center;margin:8px 0 12px;cursor:pointer">📂 Excel dosyalarını seç<input id="e2dosya" type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="e2Oku(this.files)"></label>';
+  if(d.length){
+    h+='<div class="satirlar">'+sat('Okunan dosya',String(d.length))+sat('Aktarılacak',sec.length+' il ('+yeniIl+' yeni, '+degIl+' önceki kapanış bilgisinin üzerine)')+
+      sat('Harcanan toplamı','<b>'+tl(sec.reduce((s,x)=>s+x.harcanan,0))+'</b>')+sat('Kalan toplamı (formdaki)','<b>'+tl(sec.reduce((s,x)=>s+x.kalan,0))+'</b>',true)+'</div>';
+    h+=d.map((x,ix)=>e2Kart(x,ix)).join('');
+    h+='<button class="btn ana" style="width:100%;margin:12px 0" '+(sec.length?'':'disabled ')+'onclick="e2Aktar()">✓ Seçilenleri aktar ('+sec.length+' il)</button>';
+  }
+  h+='</div>'; $('panel').innerHTML=h;
+}
+function e2Kart(x,ix){
+  const renk={hata:'#FBE3E3',ayni:'#EEF0F2',degisik:'#FFF4D6',yeni:'#E4F1E8'}[x.tip], etiket={hata:'Aktarılamaz',ayni:'Sistemdekiyle aynı – işlem gerekmez',degisik:'Önceki kapanış bilgisi var – eski / yeni karşılaştırın',yeni:'Yeni kapanış formu'}[x.tip];
+  let h='<div style="border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;margin:8px 0;background:'+renk+'">'+
+    '<label style="display:flex;gap:8px;align-items:flex-start;cursor:'+(x.secilebilir?'pointer':'default')+'"><input type="checkbox" style="margin-top:4px;width:18px;height:18px" '+(x.sec?'checked ':'')+(x.secilebilir?'':'disabled ')+'onchange="E2.dosyalar['+ix+'].sec=this.checked;e2Ciz()">'+
+    '<div style="flex:1;min-width:0"><b>'+esc(x.il||'İl okunamadı')+'</b> · <span class="kucuk">'+esc(x.dosya)+'</span><br><span class="kucuk">'+esc(etiket)+'</span>'+
+    (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti'+(x.gerc||x.iptal?' · '+x.gerc+' gerçekleşti, '+x.iptal+' iptal':'')+' · Gönderilen <span class="para">'+tl(x.gonderilen)+'</span> · Harcanan <b class="para">'+tl(x.harcanan)+'</b> · Kalan <b class="para">'+tl(x.kalan)+'</b>'+(x.tip==='degisik'?' · '+x.degisen.length+' projede değişiklik':'')+'</div>':'')+'</div></label>';
+  if(x.hatalar.length) h+='<div style="color:#9A1F1F;margin-top:6px">'+x.hatalar.map(m=>'⛔ '+esc(m)).join('<br>')+'</div>';
+  if(x.bilgi) h+='<div class="kucuk" style="color:#1F4E79;margin-top:6px">ℹ '+esc(x.bilgi)+'</div>';
+  if(x.uyarilar.length) h+='<div style="color:#8A5A00;margin-top:6px">'+x.uyarilar.map(m=>'⚠ '+esc(m)).join('<br>')+'</div>';
+  if(x.tip!=='hata'&&x.dagilim&&x.dagilim.some(v=>v)) h+='<div class="kucuk" style="margin-top:6px">Formdaki kalan nakit dağılımı: '+x.dagilim.map((v,j)=>v?(j<4?KKOD[j]:'DİĞER'+(x.digerKod?' ('+x.digerKod+')':''))+' <span class="para">'+tl(v)+'</span>':'').filter(Boolean).join(' · ')+'</div>';
+  if(x.tip==='degisik'||x.tip==='yeni'){
+    const l=x.tip==='degisik'?x.degisen:x.satirlar, es=x.tip==='degisik';
+    const h2=(y,e,f)=>{ const fark=es&&!(f?e1Esit(y,e):String(y||'')===String(e||'')); return '<td'+(f?' class="s"':'')+(fark?' style="background:#FFE7A3"':'')+'>'+(fark?'<s class="kucuk">'+esc(e===''||e==null?'—':(f?tl(e):e))+'</s><br>':'')+esc(y===''||y==null?'—':(f?tl(y):y))+'</td>'; };
+    h+='<details style="margin-top:6px"'+(es?' open':'')+'><summary class="kucuk" style="cursor:pointer">'+(es?'Eski / yeni kapanış bilgileri':'Proje kapanış bilgileri')+' ('+l.length+')</summary><div style="overflow-x:auto"><table class="t" style="min-width:600px"><thead><tr><th>S.N.</th><th>Proje</th><th>Durum</th><th style="text-align:right">Gönderilen (form)</th><th style="text-align:right">Harcanan</th><th style="text-align:right">Kalan</th><th>Açıklama</th></tr></thead><tbody>'+
+      l.map(s=>'<tr><td>'+esc(String(s.sn))+'</td><td style="max-width:200px">'+esc(s.p.ad)+'</td>'+h2(s.durum,s.p.durum)+'<td class="s">'+(s.g===''?'—':tl(s.g))+'</td>'+h2(s.h,s.p.harcanan,true)+'<td class="s">'+tl(s.kalan)+'</td>'+h2(s.aciklama,s.p.aciklama2)+'</tr>').join('')+
+      '</tbody></table></div></details>';
+  }
+  return h+'</div>';
+}
+function e2Oku(fl){
+  const l=[...(fl||[])]; if(!l.length) return;
+  yuk(true,'Excel dosyaları okunuyor…');
+  e1Kutuphane(()=>{
+    let kalan=l.length; const sonuc=[];
+    l.forEach((f,ix)=>{ const r=new FileReader();
+      r.onload=e=>{ let x; try{ x=e2Coz(f.name,new Uint8Array(e.target.result)); }catch(err){ x={dosya:f.name,il:'',hatalar:['Dosya okunamadı: '+(err&&err.message||err)],uyarilar:[],tip:'hata'}; } sonuc[ix]=x; if(--kalan===0) e2Bitir(sonuc); };
+      r.onerror=()=>{ sonuc[ix]={dosya:f.name,il:'',hatalar:['Dosya açılamadı'],uyarilar:[],tip:'hata'}; if(--kalan===0) e2Bitir(sonuc); };
+      r.readAsArrayBuffer(f); });
+  });
+  const g=$('e2dosya'); if(g) g.value='';
+}
+function e2Bitir(yeni){
+  yuk(false); if(!E2.taban) E2.taban=S.veri.zaman;
+  const hepsi=E2.dosyalar.concat(yeni), gor={};
+  hepsi.forEach(x=>{ if(x.tip==='hata'||!x.il) return; if(gor[x.il]){ x.tip='hata'; x.hatalar.push('Bu il için birden fazla dosya seçildi ('+gor[x.il]+'). Yalnız birini seçin.'); } else gor[x.il]=x.dosya; });
+  hepsi.forEach(x=>{ x.secilebilir=x.tip==='yeni'||x.tip==='degisik'; if(!x.secilebilir) x.sec=false; else if(x.sec===undefined) x.sec=x.tip==='yeni'&&!x.uyarilar.length; });
+  hepsi.sort((a,b)=>({hata:0,degisik:1,yeni:2,ayni:3}[a.tip]-{hata:0,degisik:1,yeni:2,ayni:3}[b.tip])||String(a.il).localeCompare(String(b.il),'tr'));
+  E2.dosyalar=hepsi; e2Ciz();
+  const n=yeni.length, h=yeni.filter(x=>x.tip==='hata').length; toast(n+' dosya okundu'+(h?', '+h+' dosya aktarılamaz (kırmızı)':'')+'.');
+}
+function e2Coz(ad,veri){
+  const x={dosya:ad,il:'',hatalar:[],uyarilar:[],satirlar:[],degisen:[],gonderilen:0,harcanan:0,kalan:0,gerc:0,iptal:0,eslesen:0,sistemProje:0,dagilim:null,digerKod:'',tip:'hata'};
+  const wb=XLSX.read(veri,{type:'array'});
+  const sn=wb.SheetNames.find(n=>e1Ust(n)==='EK-2 KAPANIŞ')||wb.SheetNames.find(n=>e1Ust(n).indexOf('EK-2')>=0);
+  if(!sn){ x.hatalar.push('"EK-2 KAPANIŞ" sayfası yok — ÜNİDES EK-2 formu değil.'+(wb.SheetNames.some(n=>e1Ust(n).indexOf('EK-1')>=0)?' (Bu bir EK-1 formu; “EK-1 yükle” ile aktarın.)':'')); return x; }
+  const R=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''}), H=i=>e1Ust((R[i]||[])[0]);
+  const ilS=R.findIndex((r,i)=>i<15&&H(i)==='İL');
+  if(ilS<0){ x.hatalar.push('İl hücresi (B3) bulunamadı.'); return x; }
+  const ilAd=e1Ust(R[ilS][1]); x.il=ilAd;
+  if(!ilAd){ x.hatalar.push('Formda il seçilmemiş (B3 boş).'); return x; }
+  const sil=S.veri.iller.find(i=>e1Ust(i.il)===ilAd);
+  if(!sil){ x.hatalar.push('"'+ilAd+'" bu dönemin il listesinde yok.'); return x; }
+  x.il=sil.il;
+  const kj=R[ilS].findIndex(v=>e1Ust(v)==='KONTROL'); let kontrol=''; if(kj>=0) for(let j=kj+1;j<R[ilS].length;j++){ if(String(R[ilS][j]).trim()){ kontrol=String(R[ilS][j]).trim(); break; } }
+  if(kontrol&&e1Ust(kontrol)!=='UYARI YOK') x.uyarilar.push('Formun kendi kontrolü: "'+kontrol+'"');
+  const par=wb.SheetNames.find(n=>e1Ust(n)==='PARAMETRE');
+  if(par){ const P=XLSX.utils.sheet_to_json(wb.Sheets[par],{header:1,raw:true,defval:''}), sur=(P.find(r=>e1Ust(r[0]).indexOf('SÜREÇ')===0)||[])[1];
+    if(sur&&e1Ad(sur).indexOf(e1Ad(String(S.donem)==='cop31'?'COP31':D().ad))<0) x.uyarilar.push('Form "'+sur+'" için hazırlanmış; açık dönem '+D().ad+'.'); }
+  // kod bazında kalan dağılımı (yalnız bilgi): "Ekonomik kod" satırı + "Kalan nakit" satırı
+  const ekS=R.findIndex((r,i)=>i<15&&H(i)==='EKONOMİK KOD'), knS=R.findIndex((r,i)=>i<15&&H(i).indexOf('KALAN NAKİT (TL)')===0);
+  if(ekS>=0&&knS>=0){ const B=R[ekS].map(e1Ust), dj=['03.02','03.03','03.05','06.01','DİĞER'].map(t=>B.indexOf(t));
+    if(dj.every(j=>j>=0)){ x.dagilim=dj.map(j=>{ const v=e1Sayi(R[knS][j]); return Number.isNaN(v)||v===''?0:v; }); x.digerKod=String((R[ekS+1]||[])[dj[4]]||'').trim(); if(/^ADI$/i.test(x.digerKod)) x.digerKod=''; } }
+  // başlık satırı ve sütunlar
+  const bs=R.findIndex(r=>e1Ust(r[0])==='S.N.');
+  if(bs<0){ x.hatalar.push('Proje tablosunun başlığı (S.N.) bulunamadı.'); return x; }
+  const B=R[bs].map(e1Ust), basla=t=>B.findIndex(v=>v.indexOf(t)===0);
+  const adc=basla('PROJE ADI'), unc=basla('ÜNİVERSİTE'), toc=basla('ÖĞRENCİ TOPLULUĞU'), duc=basla('PROJE DURUMU'), gc=basla('GÖNDERİLEN'), hc=basla('HARCANAN'), acc=basla('AÇIKLAMA');
+  if(adc<0||duc<0||hc<0){ x.hatalar.push('Proje durumu / harcanan sütunları beklenen yerde değil.'); return x; }
+  const proj=S.veri.projeler.filter(p=>p.il===sil.il); x.sistemProje=proj.length;
+  const kul=new Set(), tek=l=>l.length===1?l[0]:null, bos=q=>!kul.has(q.r);
+  const esle=(sn,ad,uni,top)=>{ const A=e1Ad(ad), U=e1Ad(uni), T=e1Ad(top), l=proj.filter(bos);
+    let p=A&&U&&T?tek(l.filter(q=>e1Ad(q.ad)===A&&e1Ad(q.uni)===U&&e1Ad(q.topluluk)===T)):null; if(p) return [p,'tam'];
+    p=A?tek(l.filter(q=>e1Ad(q.ad)===A)):null; if(p) return [p,'ad'];
+    p=U&&T?tek(l.filter(q=>e1Ad(q.uni)===U&&e1Ad(q.topluluk)===T)):null; if(p) return [p,'topluluk'];
+    p=l.find(q=>Number(q.sn)===Number(sn)); return p?[p,'sn']:[null,'']; };
+  const kayan=[];
+  for(let i=bs+1;i<R.length;i++){
+    const r=R[i], s=r[0]; if(s===''||isNaN(Number(s))) continue;
+    const dHam=String(r[duc]||'').trim(), g=gc>=0?e1Sayi(r[gc]):'', hh=e1Sayi(r[hc]), aciklama=acc>=0?String(r[acc]||'').trim():'';
+    const ad=String(r[adc]||'').trim();
+    if(!dHam&&hh===''&&(g===''||g===0)&&!aciklama) continue;   // boş bırakılmış satır
+    if(Number.isNaN(g)||Number.isNaN(hh)){ x.hatalar.push('S.N. '+s+': tutar sayı değil'); continue; }
+    if((g!==''&&g<0)||(hh!==''&&hh<0)){ x.hatalar.push('S.N. '+s+': eksi tutar'); continue; }
+    const durum=dHam?E2_DURUM[e1Ust(dHam)]:'';
+    if(dHam&&!durum){ x.hatalar.push('S.N. '+s+': proje durumu anlaşılamadı ("'+dHam+'")'); continue; }
+    const [p,yol]=esle(s,ad,unc>=0?r[unc]:'',toc>=0?r[toc]:'');
+    if(!p){ x.hatalar.push('Formdaki S.N. '+s+' ('+ad+') sistemde bu ilde bulunamadı (ad, topluluk ve sıra tutmuyor).'); continue; }
+    kul.add(p.r);
+    if(Number(p.sn)!==Number(s)) kayan.push(s+'→'+p.sn);
+    if(yol==='topluluk') x.uyarilar.push('Formdaki S.N. '+s+': proje adı farklı, üniversite ve topluluğa göre eşleşti — formda "'+ad+'", sistemde "'+p.ad+'"');
+    if(yol==='sn'&&e1Ad(ad)&&e1Ad(ad)!==e1Ad(p.ad)) x.uyarilar.push('S.N. '+s+': ada göre bulunamadı, sıra numarasına göre eşleşti; proje adı farklı — formda "'+ad+'", sistemde "'+p.ad+'"');
+    const gn=g===''?0:g, hn=hh===''?0:hh, talep=e1Top(p.k);
+    if(!durum) x.uyarilar.push('S.N. '+s+': proje durumu seçilmemiş');
+    if(durum==='İptal edildi'&&hn>0) x.uyarilar.push('S.N. '+s+': iptal edilen projede harcama var ('+tl(hn)+')');
+    if(durum==='İptal edildi'&&!aciklama) x.uyarilar.push('S.N. '+s+': iptal gerekçesi (açıklama) yazılmamış');
+    if(durum==='Gerçekleştirildi'&&hh==='') x.uyarilar.push('S.N. '+s+': harcanan yazılmamış');
+    if(g!==''&&!e1Esit(gn,talep)) x.uyarilar.push('S.N. '+s+': formdaki gönderilen '+tl(gn)+', sistemdeki talep '+tl(talep)+' — farkı kontrol edin');
+    if(hn>gn+0.004&&!aciklama) x.uyarilar.push('S.N. '+s+': harcanan gönderilenden fazla, açıklama yok');
+    x.satirlar.push({sn:Number(p.sn),formSn:Number(s),ad,durum,g,h:hh,kalan:Math.round((gn-hn)*100)/100,aciklama,p});
+  }
+  if(!x.satirlar.length&&!x.hatalar.length) x.hatalar.push('Formda proje satırı okunamadı. Dosya Excel dışında bir programla kaydedildiyse Excel\'de açıp yeniden kaydedin, sonra tekrar seçin.');
+  const gorulen=new Set(x.satirlar.map(s=>s.sn)), eksik=proj.filter(p=>!gorulen.has(Number(p.sn)));
+  if(eksik.length) x.uyarilar.push(eksik.length+' proje formda yok (S.N. '+eksik.map(p=>p.sn).join(', ')+') — bunlara dokunulmaz');
+  x.bilgi=kayan.length?'Formdaki sıra sistemden farklı: '+kayan.length+' proje adına göre doğru satıra yerleştirildi (form S.N. → sistem S.N.: '+kayan.join(', ')+').':'';
+  if(x.hatalar.length) return x;
+  x.eslesen=x.satirlar.length;
+  x.gonderilen=e1Top(x.satirlar.map(s=>Number(s.g)||0)); x.harcanan=e1Top(x.satirlar.map(s=>Number(s.h)||0)); x.kalan=e1Top(x.satirlar.map(s=>s.kalan));
+  x.gerc=x.satirlar.filter(s=>s.durum==='Gerçekleştirildi').length; x.iptal=x.satirlar.filter(s=>s.durum==='İptal edildi').length;
+  if(x.dagilim&&!e1Esit(e1Top(x.dagilim),x.kalan)) x.uyarilar.push('Formdaki kod bazında kalan dağılımı ('+tl(e1Top(x.dagilim))+') projelerin kalanıyla ('+tl(x.kalan)+') eşleşmiyor');
+  const hBos=v=>v===''||v==null, hDeg=(a,b)=>hBos(a)!==hBos(b)||(!hBos(a)&&!e1Esit(a,b));
+  const pDeg=s=>s.durum!==String(s.p.durum||'')||hDeg(s.h,s.p.harcanan)||s.aciklama!==String(s.p.aciklama2||'');
+  const doluydu=proj.some(p=>p.durum||(p.harcanan!==''&&p.harcanan!=null)||String(p.aciklama2||'').trim());
+  x.degisen=x.satirlar.filter(pDeg);
+  const ek2Deg=sil.ek2!=='Geldi';
+  x.tip=!x.degisen.length&&!ek2Deg?'ayni':(doluydu?'degisik':'yeni');
+  return x;
+}
+function e2Aktar(){
+  const l=E2.dosyalar.filter(x=>x.sec); if(!l.length) return;
+  const deg=l.filter(x=>x.tip==='degisik');
+  onayKutusu(l.length+' ilin EK-2 kapanış bilgileri kaydedilecek ('+l.map(x=>x.il).join(', ')+').'+(deg.length?'\n\n'+deg.length+' ilde ('+deg.map(x=>x.il).join(', ')+') sistemdeki önceki kapanış bilgilerinin üzerine yazılacak.':'')+'\n\nHer il ayrı kaydedilir ve Excel güncellenir; il başına birkaç saniye sürer.','Evet, aktar',()=>e2Sira(l,0,[]),'EK-2 aktarımı');
+}
+function e2Sira(l,n,sonuc){
+  if(n>=l.length) return e2Son(sonuc);
+  const x=l[n];
+  yuk(true,'Aktarılıyor '+(n+1)+'/'+l.length+': '+x.il+'…');
+  const byR={}; S.veri.projeler.filter(p=>p.il===x.il).forEach(p=>byR[p.r]=p);
+  /* EK-1 tutarları ve açıklaması sistemdeki güncel hâliyle aynen geri gönderilir (sunucu her alanı yazar) */
+  const projeler=x.satirlar.map(s=>{ const p=byR[s.p.r]||s.p; return {r:p.r,k:p.k.slice(),aciklama:p.aciklama||'',durum:s.durum,harcanan:s.h,aciklama2:s.aciklama}; });
+  const veri={il:{ek2:'Geldi'},projeler};
+  cagir('kaydet',[S.oturum.token,S.donem,x.il,veri,E2.taban||S.veri.zaman,false],r=>{
+    if(r.ok){ S.veri=r.veri; x.sec=false; x.tip='ayni'; x.secilebilir=false; sonuc.push([x.il,true,r.degisiklikYok?'değişiklik yoktu':'kaydedildi'+(r.excel&&r.excel.ok===false?' (Excel güncellenemedi)':'')]); }
+    else sonuc.push([x.il,false,r.cakisma?'siz dosyayı okurken başka biri bu ili değiştirdi — dosyayı yeniden okuyun':(r.mesaj||'kaydedilemedi')]);
+    e2Sira(l,n+1,sonuc);
+  },m=>{ sonuc.push([x.il,false,m]); e2Sira(l,n+1,sonuc); });
+}
+function e2Son(sonuc){
+  yuk(false);
+  if(S.il) S.taslak=taslakKur(S.il);
+  const iyi=sonuc.filter(s=>s[1]), kotu=sonuc.filter(s=>!s[1]);
+  ciz(); e2Ciz(); panelAc();
+  onayKutusu(iyi.length+' ilin EK-2 bilgileri aktarıldı'+(iyi.length?': '+iyi.map(s=>s[0]).join(', '):'')+'.'+(kotu.length?'\n\nAktarılamayan '+kotu.length+' il:\n'+kotu.map(s=>'• '+s[0]+': '+s[2]).join('\n'):''),'Tamam',null,kotu.length?'Aktarım tamamlandı (sorunlu iller var)':'Aktarım tamamlandı');
 }
 /* ===================== ÖDENEK AKTARMA TABLOSU ===================== */
 const SECIMLER=[['iletilecek','Yönetime iletilecekler','1'],['bekleyen','Yönetimden aktarım bekleyenler','2'],['hazine','Hazine sürecindekiler','3'],['aktarilan','Nakdi aktarılanlar','4'],['hepsi','Talebi gelen tüm iller',''],['secili','İl seçerek','']];
