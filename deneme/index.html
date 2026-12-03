@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.9.0">
+<meta name="unides-surum" content="2.9.1">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -728,14 +728,14 @@ function hesapla(){
     const uu=$('pu'+ix); if(uu) uu.textContent = (p.k.some(x=>Number.isNaN(x))?'Tutar anlaşılamadı (yalnız rakam). ':'')+u1;
     // EK-2
     const h=p.harcanan; if(Number.isNaN(h)) hatali=true;
-    const hn=(h===''||isNaN(h))?0:h, tn=tp===''?0:tp;
-    let kl=''; if(p.durum){ kl = p.durum==='İptal edildi'? tn : tn-hn; kalan+=kl; kap++; }
+    const hn=(h===''||isNaN(h))?0:h, tn=tp===''?0:tp, g2=p.gonderilen2, gn=(g2===''||g2==null||isNaN(g2))?tn:Number(g2);   // V2.9.1: EK-2 formundaki gönderilen varsa kalan ondan
+    let kl=''; if(p.durum){ kl = p.durum==='İptal edildi'? gn : gn-hn; kalan+=kl; kap++; }
     harc+=hn;
     let u2=''; if(!p.durum){ if(hn>0) u2='Durum seçilmedi'; }
     else if(p.durum==='İptal edildi'&&hn>0) u2='İptalde harcama olmaz';
     else if(h==='') { if(p.durum==='Gerçekleştirildi') u2='Harcanan yazılmadı'; }
     else if(hn>tn) u2='Harcanan talepten fazla';
-    const a=$('p2a'+ix); if(a) a.textContent='Talep '+(tp===''?'yok':tl0(tp))+(p.durum?' · '+p.durum:'');
+    const a=$('p2a'+ix); if(a) a.textContent='Talep '+(tp===''?'yok':tl0(tp))+(gn!==tn?' · EK-2 formunda gönderilen '+tl0(gn):'')+(p.durum?' · '+p.durum:'');
     const k=$('p2k'+ix); if(k) k.textContent = p.durum? 'Kalan '+tl0(kl):'';
     const u=$('p2u'+ix); if(u) u.textContent=(Number.isNaN(h)?'Tutar anlaşılamadı (yalnız rakam). ':'')+u2;
   });
@@ -774,7 +774,7 @@ function taslakKur(ad){
   const o=S.veri.iller.find(x=>x.il===ad);
   return { taban:S.veri.zaman, ac1:true, ac2:false, ac3:false,
     il:{resmi:o.resmi,kontrol:o.kontrol,yonetime:o.yonetime,yTarih:o.yTarih,ySayi:String(o.ySayi||''),aTarih:o.aTarih,aSayi:String(o.aSayi||''),hTarih:o.hTarih||'',hNo:String(o.hNo||''),nTarih:o.nTarih||'',rTarih:o.rTarih||'',rSayi:String(o.rSayi||''),ek2:o.ek2,e2Tarih:o.e2Tarih||'',e2Sayi:String(o.e2Sayi||''),e2k1:e2kAl(o,0),e2k2:e2kAl(o,1),e2k3:e2kAl(o,2),e2k4:e2kAl(o,3),e2k5:e2kAl(o,4),kDurum:o.kDurum,kAciklama:o.kAciklama,not:o.not,t1:o.t[0],t2:o.t[1],t3:o.t[2],t4:o.t[3],t5:o.t[4],digerKod:o.digerKod},
-    projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2})), otoT:tertipOner(ad) };
+    projeler:S.veri.projeler.filter(p=>p.il===ad).map(p=>({r:p.r,sn:p.sn,ad:p.ad,tur:p.tur,ust:p.ust,k:p.k.slice(),aciklama:p.aciklama,durum:p.durum,harcanan:p.harcanan,aciklama2:p.aciklama2,gonderilen2:p.gonderilen2})), otoT:tertipOner(ad) };
 }
 /* 27.11.2026 (Ahmet): 8. dönemde uzun tertip boşsa ilin 7. dönemdeki tertibi otomatik yazılır; elle değiştirilebilir, kaydedince tabloya yazılır. */
 function tertipOner(ad){
@@ -991,7 +991,11 @@ function e1Son(sonuc){
 /* ===================== EK-2 KAPANIŞ EXCEL'LERİNİ YÜKLE (02.12.2026 · Ahmet: EK-1 gibi EK-2 de otomatik yüklensin) =====================
    İllerin doldurduğu ÜNİDES EK-2 formu (sayfa "EK-2 KAPANIŞ") tarayıcıda okunur; dosya hiçbir yere yüklenmez.
    Eşleşme EK-1 ile aynı (ad + üniversite + topluluk, sonra S.N.). Yazılan: projenin kapanış durumu, harcanan, EK-2 açıklaması ve ilde
-   "Kapanış formu (EK-2) geldi mi? = Geldi". Formdaki gönderilen nakit ve kod bazında kalan dağılımı yalnız kontrol/bilgi için gösterilir, yazılmaz.
+   "Kapanış formu (EK-2) geldi mi? = Geldi". Kod bazında kalan dağılımı İLLER AN–AR'ye yazılır (V2.9.0).
+   03.12.2026 (V2.9.1 · sunucu V2.5.1): formdaki gönderilen de yazılır (EK-2 KAPANIŞ K sütunu); KALAN = K doluysa K − harcanan, boşsa talep − harcanan.
+   03.12.2026 (V2.9.1 · Ahmet): "Gönderilen karşılaştırması" — formdaki gönderilen (resmi belge, esas alınır) sistemle 3 düzeyde karşılaştırılır:
+   proje proje (projenin talebi = nakit + mahsup), il toplamı (ile aktarılan + düşülen kalan), kod kod (kalan o kodun talebini aşamaz).
+   Fark yalnız uyarıdır, aktarımı durdurmaz. Ahmet: resmi belge ilin formu → kalan formdaki gönderilenden hesaplanır.
    EK-1 tutarları, tertipler, resmî yazı ve aktarım alanları değişmez. */
 const E2={dosyalar:[]};
 const E2_DURUM={'GERÇEKLEŞTİ':'Gerçekleştirildi','GERÇEKLEŞTİRİLDİ':'Gerçekleştirildi','İPTAL EDİLDİ':'İptal edildi','İPTAL':'İptal edildi'};
@@ -1003,11 +1007,15 @@ function e2Ac(){
 function e2Ciz(){
   const d=E2.dosyalar, sec=d.filter(x=>x.sec), yeniIl=sec.filter(x=>x.tip==='yeni').length, degIl=sec.filter(x=>x.tip==='degisik').length;
   let h='<div class="ust"><h2>📥 EK-2 kapanış formlarını yükle · '+esc(D().ad)+'</h2><button class="kapat" onclick="panelKapat()">×</button></div><div class="ic">'+
-    '<p class="kucuk" style="margin-top:0">İllerin gönderdiği EK-2 proje kapanış ve kalan nakit formlarını seçin (birden fazla seçilebilir). Her projenin kapanış durumu, harcanan tutarı ve açıklaması il ve proje adına göre eşleştirilir; ilde “EK-2 geldi” işaretlenir. Kaydetmeden önce kontrol listesi gösterilir. Dosyalar yalnız bu bilgisayarda okunur, hiçbir yere yüklenmez. EK-1 tutarları ve aktarım bilgileri değişmez.</p>'+
+    '<p class="kucuk" style="margin-top:0">İllerin gönderdiği EK-2 proje kapanış ve kalan nakit formlarını seçin (birden fazla seçilebilir). Her projenin kapanış durumu, harcanan tutarı ve açıklaması il ve proje adına göre eşleştirilir; ilde “EK-2 geldi” işaretlenir. Formdaki gönderilen de kaydedilir ve projenin kalanı ondan hesaplanır; sistemle farkı “Gönderilen karşılaştırması”nda gösterilir. Kaydetmeden önce kontrol listesi gösterilir. Dosyalar yalnız bu bilgisayarda okunur, hiçbir yere yüklenmez. EK-1 tutarları ve aktarım bilgileri değişmez.</p>'+
     '<label class="btn ana" style="display:block;text-align:center;margin:8px 0 12px;cursor:pointer">📂 Excel dosyalarını seç<input id="e2dosya" type="file" accept=".xlsx,.xls,.xlsm" multiple style="display:none" onchange="e2Oku(this.files)"></label>';
   if(d.length){
     h+='<div class="satirlar">'+sat('Okunan dosya',String(d.length))+sat('Aktarılacak',sec.length+' il ('+yeniIl+' yeni, '+degIl+' önceki kapanış bilgisinin üzerine)')+
-      sat('Harcanan toplamı','<b>'+tl(sec.reduce((s,x)=>s+x.harcanan,0))+'</b>',true)+sat('Kalan toplamı (formdaki)','<b>'+tl(sec.reduce((s,x)=>s+x.kalan,0))+'</b>',true)+'</div>';
+      sat('Harcanan toplamı','<b>'+tl(sec.reduce((s,x)=>s+x.harcanan,0))+'</b>',true)+sat('Kalan toplamı (formdaki)','<b>'+tl(sec.reduce((s,x)=>s+x.kalan,0))+'</b>',true)+
+      sat('Gönderilen kontrolü',(()=>{ const ok=d.filter(x=>x.gk), f=ok.filter(x=>x.gk.sorun); return !ok.length?'—':(f.length?'<span style="color:#8A5A00">⚠ '+f.length+' ilde fark</span> · '+(ok.length-f.length)+' il tutuyor':'<span style="color:#1E6B3A">✓ '+ok.length+' ilde tutuyor</span>'); })(),true)+'</div>';
+    const gf=d.filter(x=>x.gk&&x.gk.sorun);
+    if(gf.length) h+='<div style="border:1px solid #E8C66A;background:#FFF8E6;border-radius:12px;padding:8px 12px;margin:8px 0"><b>⚠ Gönderilen farkı olan iller ('+gf.length+')</b><div class="kucuk" style="margin-top:4px">'+
+      gf.map(x=>'• '+esc(x.il)+': '+e2GkOzet(x.gk).replace(/<[^>]+>/g,'').replace('⚠ Gönderilen: ','')).join('<br>')+'</div><div class="kucuk" style="margin-top:4px">Fark aktarımı durdurmaz; ayrıntı ilin kartındaki “Gönderilen karşılaştırması” bölümünde.</div></div>';
     h+=d.map((x,ix)=>e2Kart(x,ix)).join('');
     h+='<button class="btn ana" style="width:100%;margin:12px 0" '+(sec.length?'':'disabled ')+'onclick="e2Aktar()">✓ Seçilenleri aktar ('+sec.length+' il)</button>';
   }
@@ -1018,16 +1026,17 @@ function e2Kart(x,ix){
   let h='<div style="border:1px solid var(--cizgi);border-radius:12px;padding:10px 12px;margin:8px 0;background:'+renk+'">'+
     '<label style="display:flex;gap:8px;align-items:flex-start;cursor:'+(x.secilebilir?'pointer':'default')+'"><input type="checkbox" style="margin-top:4px;width:18px;height:18px" '+(x.sec?'checked ':'')+(x.secilebilir?'':'disabled ')+'onchange="E2.dosyalar['+ix+'].sec=this.checked;e2Ciz()">'+
     '<div style="flex:1;min-width:0"><b>'+esc(x.il||'İl okunamadı')+'</b> · <span class="kucuk">'+esc(x.dosya)+'</span><br><span class="kucuk">'+esc(etiket)+'</span>'+
-    (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti'+(x.gerc||x.iptal?' · '+x.gerc+' gerçekleşti, '+x.iptal+' iptal':'')+' · Gönderilen <span class="para">'+tl(x.gonderilen)+'</span> · Harcanan <b class="para">'+tl(x.harcanan)+'</b> · Kalan <b class="para">'+tl(x.kalan)+'</b>'+(x.tip==='degisik'?' · '+x.degisen.length+' projede değişiklik':'')+(x.dagDeg?' · kalan dağılımı '+(e2kVar(S.veri.iller.find(i=>i.il===x.il)||{})?'değişti':'yazılacak'):'')+'</div>':'')+'</div></label>';
+    (x.tip!=='hata'?'<div class="kucuk" style="margin-top:4px">'+x.eslesen+'/'+x.sistemProje+' proje eşleşti'+(x.gerc||x.iptal?' · '+x.gerc+' gerçekleşti, '+x.iptal+' iptal':'')+' · Gönderilen <span class="para">'+tl(x.gonderilen)+'</span> · Harcanan <b class="para">'+tl(x.harcanan)+'</b> · Kalan <b class="para">'+tl(x.kalan)+'</b>'+(x.tip==='degisik'?' · '+x.degisen.length+' projede değişiklik':'')+(x.dagDeg?' · kalan dağılımı '+(e2kVar(S.veri.iller.find(i=>i.il===x.il)||{})?'değişti':'yazılacak'):'')+'<br>'+e2GkOzet(x.gk)+'</div>':'')+'</div></label>';
   if(x.hatalar.length) h+='<div style="color:#9A1F1F;margin-top:6px">'+x.hatalar.map(m=>'⛔ '+esc(m)).join('<br>')+'</div>';
   if(x.bilgi) h+='<div class="kucuk" style="color:#1F4E79;margin-top:6px">ℹ '+esc(x.bilgi)+'</div>';
   if(x.uyarilar.length) h+='<div style="color:#8A5A00;margin-top:6px">'+x.uyarilar.map(m=>'⚠ '+esc(m)).join('<br>')+'</div>';
+  if(x.tip!=='hata') h+=e2GkKutu(x.gk);
   if(x.tip!=='hata'&&x.dagilim&&x.dagilim.some(v=>v)) h+='<div class="kucuk" style="margin-top:6px">Formdaki kalan nakit dağılımı: '+x.dagilim.map((v,j)=>v?(j<4?KKOD[j]:'DİĞER'+(x.digerKod?' ('+x.digerKod+')':''))+' <span class="para">'+tl(v)+'</span>':'').filter(Boolean).join(' · ')+'</div>';
   if(x.tip==='degisik'||x.tip==='yeni'){
     const l=x.tip==='degisik'?x.degisen:x.satirlar, es=x.tip==='degisik';
     const h2=(y,e,f)=>{ const fark=es&&!(f?e1Esit(y,e):String(y||'')===String(e||'')); return '<td'+(f?' class="s"':'')+(fark?' style="background:#FFE7A3"':'')+'>'+(fark?'<s class="kucuk">'+esc(e===''||e==null?'—':(f?tl(e):e))+'</s><br>':'')+esc(y===''||y==null?'—':(f?tl(y):y))+'</td>'; };
     h+='<details style="margin-top:6px"'+(es?' open':'')+'><summary class="kucuk" style="cursor:pointer">'+(es?'Eski / yeni kapanış bilgileri':'Proje kapanış bilgileri')+' ('+l.length+')</summary><div style="overflow-x:auto"><table class="t" style="min-width:600px"><thead><tr><th>S.N.</th><th>Proje</th><th>Durum</th><th style="text-align:right">Gönderilen (form)</th><th style="text-align:right">Harcanan</th><th style="text-align:right">Kalan</th><th>Açıklama</th></tr></thead><tbody>'+
-      l.map(s=>'<tr><td>'+esc(String(s.sn))+'</td><td style="max-width:200px">'+esc(s.p.ad)+'</td>'+h2(s.durum,s.p.durum)+'<td class="s">'+(s.g===''?'—':tl(s.g))+'</td>'+h2(s.h,s.p.harcanan,true)+'<td class="s">'+tl(s.kalan)+'</td>'+h2(s.aciklama,s.p.aciklama2)+'</tr>').join('')+
+      l.map(s=>'<tr><td>'+esc(String(s.sn))+'</td><td style="max-width:200px">'+esc(s.p.ad)+'</td>'+h2(s.durum,s.p.durum)+h2(s.g,s.p.gonderilen2,true)+h2(s.h,s.p.harcanan,true)+'<td class="s">'+tl(s.kalan)+'</td>'+h2(s.aciklama,s.p.aciklama2)+'</tr>').join('')+
       '</tbody></table></div></details>';
   }
   return h+'</div>';
@@ -1107,7 +1116,6 @@ function e2Coz(ad,veri){
     if(durum==='İptal edildi'&&hn>0) x.uyarilar.push('S.N. '+s+': iptal edilen projede harcama var ('+tl(hn)+')');
     if(durum==='İptal edildi'&&!aciklama) x.uyarilar.push('S.N. '+s+': iptal gerekçesi (açıklama) yazılmamış');
     if(durum==='Gerçekleştirildi'&&hh==='') x.uyarilar.push('S.N. '+s+': harcanan yazılmamış');
-    if(g!==''&&!e1Esit(gn,talep)) x.uyarilar.push('S.N. '+s+': formdaki gönderilen '+tl(gn)+', sistemdeki talep '+tl(talep)+' — farkı kontrol edin');
     if(hn>gn+0.004&&!aciklama) x.uyarilar.push('S.N. '+s+': harcanan gönderilenden fazla, açıklama yok');
     x.satirlar.push({sn:Number(p.sn),formSn:Number(s),ad,durum,g,h:hh,kalan:Math.round((gn-hn)*100)/100,aciklama,p});
   }
@@ -1120,16 +1128,50 @@ function e2Coz(ad,veri){
   x.eslesen=x.satirlar.length;
   x.gonderilen=e1Top(x.satirlar.map(s=>Number(s.g)||0)); x.harcanan=e1Top(x.satirlar.map(s=>Number(s.h)||0)); x.kalan=e1Top(x.satirlar.map(s=>s.kalan));
   x.gerc=x.satirlar.filter(s=>s.durum==='Gerçekleştirildi').length; x.iptal=x.satirlar.filter(s=>s.durum==='İptal edildi').length;
+  x.gk=e2Gonderilen(x,sil);
   x.dagDeg=!!x.dagilim&&x.dagilim.some((v,j)=>!e1Esit(Number(v)||0,Number((sil.e2k||[])[j])||0));
   if(x.dagDeg&&sil.kDurum===KD_DUS) x.bilgi=(x.bilgi?x.bilgi+' ':'')+'Bu ilde “8. dönemden düşülecek” seçili: aktarınca 8. dönem kaydı formdaki yeni dağılımla güncellenir.';
   if(x.dagilim&&!e1Esit(e1Top(x.dagilim),x.kalan)) x.uyarilar.push('Formdaki kod bazında kalan dağılımı ('+tl(e1Top(x.dagilim))+') projelerin kalanıyla ('+tl(x.kalan)+') eşleşmiyor');
   const hBos=v=>v===''||v==null, hDeg=(a,b)=>hBos(a)!==hBos(b)||(!hBos(a)&&!e1Esit(a,b));
-  const pDeg=s=>s.durum!==String(s.p.durum||'')||hDeg(s.h,s.p.harcanan)||s.aciklama!==String(s.p.aciklama2||'');
-  const doluydu=proj.some(p=>p.durum||(p.harcanan!==''&&p.harcanan!=null)||String(p.aciklama2||'').trim());
+  const pDeg=s=>s.durum!==String(s.p.durum||'')||hDeg(s.h,s.p.harcanan)||s.aciklama!==String(s.p.aciklama2||'')||hDeg(s.g,s.p.gonderilen2);
+  const doluydu=proj.some(p=>p.durum||(p.harcanan!==''&&p.harcanan!=null)||String(p.aciklama2||'').trim()||(p.gonderilen2!==''&&p.gonderilen2!=null));
   x.degisen=x.satirlar.filter(pDeg);
   const ek2Deg=sil.ek2!=='Geldi';
   x.tip=!x.degisen.length&&!ek2Deg&&!x.dagDeg?'ayni':(doluydu?'degisik':'yeni');
   return x;
+}
+/* 03.12.2026 (V2.9.1): gönderilen karşılaştırması. Form esas; fark yalnız uyarı. */
+function e2Gonderilen(x,sil){
+  const pF=x.satirlar.filter(s=>s.g!==''&&!e1Esit(Number(s.g)||0,e1Top(s.p.k))).map(s=>({sn:s.sn,ad:s.p.ad,form:Number(s.g)||0,sis:e1Top(s.p.k)}));
+  const bosG=x.satirlar.filter(s=>s.g==='').map(s=>s.sn);
+  const projeTop=e1Top(x.satirlar.map(s=>e1Top(s.p.k))), dus=Math.round(((sil.m&&sil.m.dusulen)||0)*100)/100;
+  const ileGiden=Math.round(((Number(sil.aktarilan)||0)+dus)*100)/100;
+  const kodAs=x.dagilim?x.dagilim.map((v,j)=>({kod:j<4?KKOD[j]:'DİĞER'+(x.digerKod?' ('+x.digerKod+')':''),kalan:Number(v)||0,talep:Number((sil.kod||[])[j])||0})).filter(k=>k.kalan>k.talep+0.004):[];
+  const ilFark=!e1Esit(x.gonderilen,ileGiden);
+  return {pF,bosG,formTop:x.gonderilen,projeTop,ileGiden,dus,akt:Number(sil.aktarilan)||0,ilFark,kodAs,sorun:pF.length>0||ilFark||kodAs.length>0};
+}
+function e2GkOzet(g){
+  if(!g) return '';
+  if(!g.sorun) return '<span style="color:#1E6B3A">✓ Gönderilen tutuyor</span>';
+  const p=[]; if(g.pF.length) p.push(g.pF.length+' projede fark'); if(g.ilFark) p.push('il toplamında fark '+tl(Math.round((g.formTop-g.ileGiden)*100)/100)); if(g.kodAs.length) p.push(g.kodAs.length+' kodda kalan talebi aşıyor');
+  return '<span style="color:#8A5A00">⚠ Gönderilen: '+esc(p.join(' · '))+'</span>';
+}
+function e2GkKutu(g){
+  if(!g) return '';
+  const fk=(a,b)=>{ const f=Math.round((a-b)*100)/100; return '<span class="para"'+(Math.abs(f)>0.004?' style="color:#9A1F1F;font-weight:600"':'')+'>'+(f>0?'+':'')+tl(f)+'</span>'; };
+  let h='<details style="margin-top:6px"'+(g.sorun?' open':'')+'><summary class="kucuk" style="cursor:pointer">Gönderilen karşılaştırması (form ↔ sistem) · '+e2GkOzet(g)+'</summary><div class="kucuk" style="margin-top:4px">'+
+    '<div style="overflow-x:auto"><table class="t" style="min-width:420px"><tbody>'+
+    '<tr><td>Formdaki gönderilen toplamı (il yazdı)</td><td class="s"><b>'+tl(g.formTop)+'</b></td><td></td></tr>'+
+    '<tr><td>Sistemde bu projelerin tutarı (nakit + mahsup)</td><td class="s">'+tl(g.projeTop)+'</td><td class="s">'+fk(g.formTop,g.projeTop)+'</td></tr>'+
+    '<tr><td>Sistemde ile giden: aktarılan '+tl(g.akt)+(g.dus?' + düşülen kalan '+tl(g.dus):'')+'</td><td class="s">'+tl(g.ileGiden)+'</td><td class="s">'+fk(g.formTop,g.ileGiden)+'</td></tr>'+
+    '</tbody></table></div>';
+  if(!e1Esit(g.projeTop,g.ileGiden)) h+='<div style="color:#8A5A00;margin-top:4px">⚠ Sistemde ile giden, projelerin tutarından '+tl(Math.abs(Math.round((g.projeTop-g.ileGiden)*100)/100))+(g.ileGiden<g.projeTop?' az: aktarım kısmi ya da eksik kayıtlı olabilir, ya da formda olmayan proje var.':' fazla: formda olmayan proje olabilir.')+'</div>';
+  if(g.pF.length) h+='<div style="overflow-x:auto;margin-top:6px"><table class="t" style="min-width:520px"><thead><tr><th>S.N.</th><th>Proje</th><th style="text-align:right">Formda</th><th style="text-align:right">Sistemde</th><th style="text-align:right">Fark</th></tr></thead><tbody>'+
+    g.pF.map(r=>'<tr><td>'+esc(String(r.sn))+'</td><td style="max-width:220px">'+esc(r.ad)+'</td><td class="s">'+tl(r.form)+'</td><td class="s">'+tl(r.sis)+'</td><td class="s">'+fk(r.form,r.sis)+'</td></tr>').join('')+'</tbody></table></div>';
+  if(g.kodAs.length) h+='<div style="color:#8A5A00;margin-top:4px">'+g.kodAs.map(k=>'⚠ '+esc(k.kod)+': formdaki kalan '+tl(k.kalan)+', bu kodun talebi '+tl(k.talep)+' — kalan talebi aşamaz').join('<br>')+'</div>';
+  if(g.bosG.length) h+='<div style="margin-top:4px">ℹ Gönderilen yazılmamış proje: S.N. '+esc(g.bosG.join(', '))+' (karşılaştırılmadı)</div>';
+  h+='<div style="margin-top:4px;color:var(--soluk,#666)">Esas alınan: ilin formu. Fark aktarımı durdurmaz; formdaki gönderilen kaydedilir ve kalan ondan hesaplanır (gönderilen − harcanan).</div>';
+  return h+'</div></details>';
 }
 function e2Aktar(){
   const l=E2.dosyalar.filter(x=>x.sec); if(!l.length) return;
@@ -1142,7 +1184,7 @@ function e2Sira(l,n,sonuc){
   yuk(true,'Aktarılıyor '+(n+1)+'/'+l.length+': '+x.il+'…');
   const byR={}; S.veri.projeler.filter(p=>p.il===x.il).forEach(p=>byR[p.r]=p);
   /* EK-1 tutarları ve açıklaması sistemdeki güncel hâliyle aynen geri gönderilir (sunucu her alanı yazar) */
-  const projeler=x.satirlar.map(s=>{ const p=byR[s.p.r]||s.p; return {r:p.r,k:p.k.slice(),aciklama:p.aciklama||'',durum:s.durum,harcanan:s.h,aciklama2:s.aciklama}; });
+  const projeler=x.satirlar.map(s=>{ const p=byR[s.p.r]||s.p; return {r:p.r,k:p.k.slice(),aciklama:p.aciklama||'',durum:s.durum,harcanan:s.h,aciklama2:s.aciklama,gonderilen2:s.g}; });   // V2.9.1: formdaki gönderilen (K)
   const veri={il:{ek2:'Geldi'},projeler};
   if(x.dagilim) x.dagilim.forEach((v,j)=>{ veri.il['e2k'+(j+1)]=v>0?v:''; });   // 02.12.2026 (V2.9.0): kod bazında kalan dağılımı İLLER AN–AR'ye
   cagir('kaydet',[S.oturum.token,S.donem,x.il,veri,E2.taban||S.veri.zaman,false],r=>{
