@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="author" content="AHMET KÜÇÜKYAĞCI">
-<meta name="unides-surum" content="2.9.1">
+<meta name="unides-surum" content="2.9.2">
 <!-- ÜNİDES Nakit Takip V2 – Tüm Dönemler · ANA ADRES · ekran 2.7.0 (27.11.2026: onay düşmesi, 8. dönem, 8. dönemden düşülecekler, otomatik güncelleme, hareketsizlikte çıkış) -->
 <meta name="theme-color" content="#6b2d5c">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
@@ -469,10 +469,10 @@ function gozlemciCiz(){
     kpi('Talep toplamı', tl0(top('talep')), iller.filter(i=>i.talep>0).length+' il')+
     kpi('Aktarılan', tl0(top('aktarilan')), iller.filter(i=>dk(i.aktDurum)==='4').length+' il', false, top('talep')?top('aktarilan')/top('talep'):0)+
     kpi('Harcanan', tl0(top('harcanan')), '', false, top('aktarilan')?top('harcanan')/top('aktarilan'):0)+
-    kpi('İllerin elindeki kalan tutar', tl0(top('elindeki')),'', true)+
+    kalanKpi(iller)+
   '</div>'+(kalanlilar().length?'<div style="margin:-4px 0 12px"><button class="toplubtn" onclick="kalanliAc()">💰 Kalanı olan iller ('+kalanlilar().length+(kalanlilar().filter(x=>!x.karar).length?' · '+kalanlilar().filter(x=>!x.karar).length+' karar bekliyor':'')+')</button></div>':'');
   const sA=k=>iller.filter(i=>dk(i.aktDurum)===k).reduce((s,i)=>s+i.talep,0);
-  h+=akis('Para şu an nerede?',[['Yönetime iletilecek',sA('1'),'#E9B44C'],['Yönetimde',sA('2'),'#D3A2C4'],['Hazine sürecinde',sA('3'),'#A8627F'],['İllerin elinde',Math.max(0,top('elindeki')),'#6B2D5C'],['Harcandı',top('harcanan'),'#4F9D69']]);
+  h+=akis('Para şu an nerede?',[['Yönetime iletilecek',sA('1'),'#E9B44C'],['Yönetimde',sA('2'),'#D3A2C4'],['Hazine sürecinde',sA('3'),'#A8627F'],['Kapanış bekleyen (EK-2 gelmedi)',Math.max(0,kalanBol(iller).bekl),'#6B2D5C'],['Kesin kalan (EK-2 geldi)',Math.max(0,kalanBol(iller).kesin),'#C97B84'],['Harcandı',top('harcanan'),'#4F9D69']]);
   const hb={}; v.iller.forEach(i=>{ if(!(i.proje>0||i.talep>0)){ hb[i.il]={renk:'#F4EFEB',pasif:true,durum:'Onaylı projesi yok'}; return; }
     const d=birDurum(i); hb[i.il]={renk:HRENK[d]||'#D8CFC8',durum:d,alt:'Talep '+tl0(i.talep)+' · Aktarılan '+tl0(i.aktarilan)}; });
   h+=harita(hb, DURUMLAR.filter(d=>sayac[d[0]]).map(d=>[d[0]+' ('+sayac[d[0]]+')',HRENK[d[0]]||'#D8CFC8',"filtre('"+(S.filtre===d[0]?'':d[0])+"')",S.filtre===d[0]]), ilDetay, S.filtre?(il=>hb[il]&&hb[il].durum===S.filtre):null);
@@ -481,6 +481,17 @@ function gozlemciCiz(){
   h+='<input class="ara" placeholder="İl ara…" value="'+esc(S.ara)+'" oninput="S.ara=this.value;listeCiz()">';
   h+='<div class="liste" id="liste"></div><p class="kucuk" style="margin-top:14px">Son güncelleme: '+new Date(v.zaman).toLocaleString('tr-TR')+' · Projesi olmayan iller listelenmez.</p>';
   $('ana').innerHTML=h; listeCiz();
+}
+/* 07.12.2026 (V2.9.2 · Ahmet): "İllerin elindeki kalan tutar" ikiye bölündü — EK-2'si gelmeyen illerin elindeki para (kapanış bekleyen)
+   ile EK-2'si gelen illerin kesinleşmiş kalanı. İkisinin toplamı eski tek kutuyla aynıdır. Tüm tam dönemlerde (COP31, 7. dönem, sonrası). */
+function kalanBol(iller){
+  const g=iller.filter(i=>i.ek2==='Geldi'), b=iller.filter(i=>i.ek2!=='Geldi');
+  return { kesin:gTop(g,'elindeki'), kesinIl:g.length, bekl:gTop(b,'elindeki'), beklIl:b.filter(i=>Number(i.elindeki)>0.005).length };
+}
+function kalanKpi(iller){
+  const k=kalanBol(iller);
+  return kpi('Kapanış bekleyen', tl(k.bekl), k.beklIl+' il · EK-2 gelmedi')+
+    kpi('Kesin kalan', tl(k.kesin), k.kesinIl+' il · EK-2 geldi'+(k.kesinIl?' · ayrıntı için dokunun':''), true).replace('<div class="kpi','<div onclick="kalanliAc()" style="cursor:pointer" title="Kalanı olan iller" class="kpi');
 }
 function kpi(a,b,c,v,p){ return '<div class="kpi'+(v?' vurgu':'')+(p!=null?' halkali':'')+'">'+(p!=null?halka(p):'')+'<span>'+esc(a)+'</span><b class="para">'+esc(b)+'</b>'+(c?'<span>'+esc(c)+'</span>':'')+'</div>'; }
 function filtre(d){ S.filtre=d; gozlemciCiz(); }
@@ -1780,6 +1791,7 @@ function gGozlemci(){
     kpi('Gönderilecek net', tl0(net), 'talep − düşülen kalan'+(iller.filter(i=>i.talep>0&&!i.dusmeOnayli).length?' · '+iller.filter(i=>i.talep>0&&!i.dusmeOnayli).length+' ilde düşme onayı bekliyor':''))+
     kpi('Gönderilen', tl0(gon), iller.filter(i=>i.gonderilen>0).length+' il', false, net?gon/net:0)+
     kpi('Henüz gönderilmeyen', tl0(bek), (kismi?kismi+' il kısmen aktarıldı · ':'')+iller.filter(i=>i.bekleyen>0).length+' il', true)+
+    (gon>0||dus>0?kalanKpi(iller):'')+
   '</div>';
   h+='<div style="margin:-4px 0 12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn ana" onclick="gBekleyenAc()">📋 Henüz gönderilmeyenler ('+tl0(bek)+')</button></div>';
   /* 01.12.2026: gönderim gönderim toplanır (eskiden ilin son gönderiminin aşamasına göre ilin tamamı tek kutuya giriyordu;
